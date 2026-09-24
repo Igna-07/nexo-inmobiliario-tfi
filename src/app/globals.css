@@ -1,0 +1,250 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   RENTA - Sistema de diseno: "papel de escribania"
+   --------------------------------------------------------------------------
+   Diseno en claude.ai (canvas "RENTA · Rediseno"). La idea: una inmobiliaria
+   trabaja con papeles firmados, planos y numeros. El sistema se parece a eso
+   y no a un tablero generico de software.
+
+   - Fondo hueso y tinta casi negra, lineas finas como las de un plano. Un solo
+     acento, verde botella, y ambar solo para lo que pide atencion.
+   - Newsreader (serif) para titulos y cifras grandes; Hanken Grotesk para el
+     texto. Nada de Inter: es la tipografia de todos.
+   - Densidad alta: un operador pasa ocho horas por dia aca.
+   - El dinero se lee en tabular-nums para que las columnas alineen.
+   - Semantica de color estricta: verde = cobrado, ambar = por vencer,
+     rojo = vencido. Nunca decorativo.
+   - Movimiento corto y con sentido (aparecer, dibujarse, crecer), y apagado
+     por completo con "reducir movimiento".
+   - Modo oscuro real: tinta con texto hueso, no un filtro invertido.
+   ========================================================================== */
+
+@theme {
+  --color-ink-50: #f3f0e8;
+  --color-ink-100: #ede8dc;
+  --color-ink-200: #ddd6c8;
+  --color-ink-300: #cfc7b7;
+  --color-ink-400: #a39c8d;
+  --color-ink-500: #7a7365;
+  --color-ink-600: #6b6457;
+  --color-ink-700: #3a372f;
+  --color-ink-800: #26241f;
+  --color-ink-900: #1a1916;
+  --color-ink-950: #121110;
+
+  /* Verde botella: serio, de papel sellado, lejos del azul corporativo. */
+  --color-brand-50: #eef4f0;
+  --color-brand-100: #e3ece6;
+  --color-brand-200: #c3d7cb;
+  --color-brand-300: #a9c4b4;
+  --color-brand-400: #7da593;
+  --color-brand-500: #4f7f69;
+  --color-brand-600: #2f6450;
+  --color-brand-700: #1f4d3a;
+  --color-brand-800: #163828;
+  --color-brand-900: #10291e;
+  --color-brand-950: #0a1a13;
+
+  --font-sans: var(--font-sans-stack);
+  --font-serif: var(--font-serif-stack);
+  --font-mono: var(--font-mono-stack);
+}
+
+:root {
+  --font-sans-stack: var(--font-hanken), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-serif-stack: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  --font-mono-stack: var(--font-mono-geist), ui-monospace, "SF Mono",
+    "Cascadia Code", Menlo, monospace;
+
+  --bg: #f3f0e8;
+  --surface: #fbf9f4;
+  --surface-2: #ede8dc;
+  --border: #ddd6c8;
+  --border-strong: #cfc7b7;
+  --text: #1a1916;
+  --text-muted: #6b6457;
+  --text-subtle: #7a7365;
+
+  --accent: #1f4d3a;
+  --accent-soft: #e3ece6;
+  --accent-text: #1f4d3a;
+
+  --ok: #2f6b3f;
+  --ok-soft: #e6efe5;
+  --warn: #8a5a12;
+  --warn-soft: #f6e6c8;
+  --danger: #9e2a2b;
+  --danger-soft: #f6e0dc;
+  --info: #23395b;
+  --info-soft: #e2e7ef;
+
+  /* La barra lateral es tinta en los dos temas: separa la navegacion del
+     papel de trabajo sin necesidad de bordes. */
+  --side-bg: #171613;
+  --side-text: #b8b1a2;
+  --side-subtle: #7e786b;
+  --side-hover: rgb(243 240 232 / 0.08);
+  --side-active-bg: #f3f0e8;
+  --side-active-fg: #171613;
+  --side-border: #2b2924;
+
+  --shadow-sm: 0 1px 2px rgb(26 25 22 / 0.05);
+  --shadow: 0 1px 3px rgb(26 25 22 / 0.08), 0 1px 2px rgb(26 25 22 / 0.04);
+  --shadow-lg: 0 14px 30px -18px rgb(26 25 22 / 0.45);
+}
+
+.dark {
+  --bg: #141310;
+  --surface: #1c1b17;
+  --surface-2: #25231e;
+  --border: #33302a;
+  --border-strong: #45413a;
+  --text: #ede8dc;
+  --text-muted: #b3ab9b;
+  --text-subtle: #9a9384;
+
+  --accent: #8fc3a6;
+  --accent-soft: #1e3129;
+  --accent-text: #a9d3bb;
+
+  --ok: #8ccb95;
+  --ok-soft: #1c2b1f;
+  --warn: #e3b35c;
+  --warn-soft: #2e2413;
+  --danger: #e88a7d;
+  --danger-soft: #331b18;
+  --info: #9db4d8;
+  --info-soft: #1b2331;
+
+  --side-bg: #0e0d0b;
+  --side-border: #25231e;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 14px 30px -18px rgb(0 0 0 / 0.7);
+}
+
+/* --- Movimiento --------------------------------------------------------------
+   Tres gestos y nada mas: aparecer (rise), aparecer en cascada (stagger, para
+   grillas de tarjetas) y levantarse al pasar el mouse (lift). Los apaga la
+   regla de "reducir movimiento" del final del archivo. */
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.rise {
+  animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.stagger > * {
+  animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.stagger > *:nth-child(2) { animation-delay: 0.06s; }
+.stagger > *:nth-child(3) { animation-delay: 0.12s; }
+.stagger > *:nth-child(4) { animation-delay: 0.18s; }
+.stagger > *:nth-child(5) { animation-delay: 0.24s; }
+.stagger > *:nth-child(6) { animation-delay: 0.3s; }
+.stagger > *:nth-child(n + 7) { animation-delay: 0.36s; }
+
+/* Trazo que se dibuja: para planos e ilustraciones de linea. */
+@keyframes draw {
+  from { stroke-dashoffset: 1400; }
+  to { stroke-dashoffset: 0; }
+}
+.draw :is(path, line, rect, circle) {
+  stroke-dasharray: 1400;
+  animation: draw 3s cubic-bezier(0.3, 0.6, 0.2, 1) both;
+}
+
+.grow-x {
+  transform-origin: left center;
+  animation: grow-x 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.lift {
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+.lift:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lg);
+  border-color: var(--border-strong) !important;
+}
+
+/* Rotulos en versalitas: la voz de los formularios impresos. */
+.caps {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+* {
+  border-color: var(--border);
+}
+
+html {
+  color-scheme: light;
+}
+
+.dark html,
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans-stack);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+/* Los importes SIEMPRE en cifras tabulares: es lo que permite escanear una
+   columna de plata en vertical y notar que un numero tiene un digito de mas. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 6px;
+  border: 2px solid var(--bg);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-subtle);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

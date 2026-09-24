@@ -1,0 +1,1740 @@
+// ============================================================================
+//  RENTA · Modelo de datos
+//  ---------------------------------------------------------------------------
+//  DECISIONES DE DISENO (ver PROGRESS.md para el detalle):
+//
+//  1. DINERO: todo importe se guarda como BigInt en la MENOR unidad monetaria
+//     (centavos). Nunca Float. Evita el error de redondeo binario que en un
+//     sistema contable es inaceptable. La capa de servicios lo expone como
+//     Number (seguro hasta 9.007e15 centavos, muy por encima de cualquier uso).
+//
+//  2. SIN ENUMS: se usa String + union types de TypeScript. Los enums nativos
+//     no existen en SQLite y complican las migraciones en Postgres. Los valores
+//     validos viven en src/lib/domain/enums.ts, unica fuente de verdad.
+//
+//  3. MULTI-TENANT: toda tabla de negocio lleva orgId. El aislamiento se aplica
+//     en la capa de acceso a datos, nunca en el componente de UI.
+//
+//  4. MULTI-PAIS: Organization.countryCode + IndexValue.countryCode. El motor de
+//     ajuste y el de facturacion son adaptadores enchufables por pais.
+//
+//  5. PARTIDA DOBLE: Invoice/Payment son documentos operativos; JournalEntry es
+//     la verdad contable. Todo movimiento de dinero produce un asiento balanceado.
+// ============================================================================
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+//  ORGANIZACION Y ACCESO
+// ---------------------------------------------------------------------------
+
+/// Una inmobiliaria. Raiz del aislamiento multi-tenant.
+model Organization {
+  id          String  @id @default(cuid())
+  name        String
+  slug        String  @unique
+  /// ISO 3166-1 alpha-2. Determina que motor fiscal y de indices se aplica.
+  countryCode String  @default("AR")
+  /// ISO 4217. Moneda funcional de la organizacion.
+  currency    String  @default("ARS")
+  /// CUIT en AR, RFC en MX, NIF en ES.
+  taxId       String?
+  email       String?
+  phone       String?
+  addressLine String?
+  city        String?
+  province    String?
+  logoUrl     String?
+
+  /// Honorarios de administracion por defecto para contratos nuevos (0.08 = 8%).
+  defaultCommissionRate Float @default(0.08)
+  /// Interes punitorio diario por defecto (0.001 = 0,1% por dia de mora).
+  defaultPunitiveRate   Float @default(0.001)
+  /// Dias de gracia antes de que empiecen a correr los punitorios.
+  defaultGraceDays      Int   @default(0)
+  /// Dia del mes en que vencen las cuotas por defecto.
+  defaultDueDay         Int   @default(10)
+
+  /// Inscripcion en el Registro Publico de Administradores de Consorcios
+  /// (CABA, Ley 941). Tiene que figurar en cada liquidacion de expensas.
+  rpaNumber String?
+
+  /// Comision interna por defecto de captador y closer, como fraccion de los
+  /// honorarios que cobra la agencia en cada operacion.
+  defaultCaptorSharePct Float @default(0.1)
+  defaultCloserSharePct Float @default(0.2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users            User[]
+  contacts         Contact[]
+  properties       Property[]
+  units            Unit[]
+  leases           Lease[]
+  invoices         Invoice[]
+  payments         Payment[]
+  settlements      OwnerSettlement[]
+  accounts         Account[]
+  journal          JournalEntry[]
+  maintenance      MaintenanceRequest[]
+  workOrders       WorkOrder[]
+  leads            Lead[]
+  activities       Activity[]
+  documents        Document[]
+  auditLogs        AuditLog[]
+  notifications    Notification[]
+  numberSeries     NumberSeries[]
+  integrations     Integration[]
+  automationRules  AutomationRule[]
+  outboundMessages OutboundMessage[]
+  conversations    Conversation[]
+  listings         Listing[]
+  deals            Deal[]
+  consortia        Consortium[]
+
+  @@index([slug])
+}
+
+/// Usuario del sistema. Un mismo humano puede ser staff de la inmobiliaria,
+/// inquilino con acceso al portal, o propietario con acceso al portal.
+model User {
+  id                  String    @id @default(cuid())
+  orgId               String
+  email               String
+  passwordHash        String
+  fullName            String
+  phone               String?
+  /// ADMIN | MANAGER | AGENT | ACCOUNTANT | TENANT | LANDLORD (ver enums.ts)
+  role                String    @default("AGENT")
+  isActive            Boolean   @default(true)
+  lastLoginAt         DateTime?
+  /// Las sesiones emitidas antes de este instante dejan de valer. Se mueve al
+  /// cambiar o restablecer la contrasena y al desactivar el acceso: sin esto,
+  /// un token robado seguiria sirviendo los dias que dura la sesion.
+  sessionsRevokedAt   DateTime?
+  /// Verificacion en dos pasos: clave TOTP cifrada (AES-256-GCM, como las
+  /// credenciales de integraciones) y desde cuando esta activa.
+  totpSecretEncrypted String?
+  totpEnabledAt       DateTime?
+
+  /// Si el usuario es un inquilino o propietario, apunta a su ficha de contacto.
+  contactId String? @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  contact Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  auditLogs     AuditLog[]
+  notifications Notification[]
+  activities    Activity[]
+  listings      Listing[]
+  deals         Deal[]
+  assignedLeads Lead[]         @relation("LeadAssignee")
+  closingLeads  Lead[]         @relation("LeadCloser")
+  capturedDeals Deal[]         @relation("DealCaptor")
+  conversations Conversation[] @relation("ConversationAssignee")
+  chatMessages  ChatMessage[]
+
+  @@unique([orgId, email])
+  @@index([orgId, role])
+}
+
+// ---------------------------------------------------------------------------
+//  CONTACTOS (propietarios, inquilinos, garantes, proveedores, prospectos)
+// ---------------------------------------------------------------------------
+
+/// Ficha unica de persona o empresa. Una misma persona puede ser propietario de
+/// una unidad e inquilino de otra: por eso los roles son flags, no un tipo.
+model Contact {
+  id    String @id @default(cuid())
+  orgId String
+
+  /// PERSON | COMPANY
+  kind        String  @default("PERSON")
+  firstName   String?
+  lastName    String?
+  companyName String?
+  /// Denominacion mostrada en toda la UI. Se calcula al guardar.
+  displayName String
+
+  /// DNI | CUIT | CUIL | PASSPORT | OTHER
+  docType   String?
+  docNumber String?
+  /// Condicion frente al IVA (AR): RI | MONOTRIBUTO | EXENTO | CF
+  taxStatus String?
+
+  email       String?
+  phone       String?
+  altPhone    String?
+  addressLine String?
+  city        String?
+  province    String?
+  postalCode  String?
+  country     String    @default("AR")
+  birthDate   DateTime?
+  notes       String?
+
+  isOwner     Boolean @default(false)
+  isTenant    Boolean @default(false)
+  isGuarantor Boolean @default(false)
+  isVendor    Boolean @default(false)
+  isProspect  Boolean @default(false)
+
+  /// Datos bancarios para liquidaciones a propietario / pagos a proveedor.
+  bankName   String?
+  bankCbu    String?
+  bankAlias  String?
+  bankHolder String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  user            User?
+  ownerships      Ownership[]
+  leaseParties    LeaseParty[]
+  settlements     OwnerSettlement[]
+  payments        Payment[]
+  workOrders      WorkOrder[]
+  leads           Lead[]
+  documents       Document[]
+  activities      Activity[]
+  conversations   Conversation[]
+  deals           Deal[]            @relation("DealBuyer")
+  settledShares   SettledShare[]    @relation("SettledShareOwner")
+  consortiumUnits ConsortiumUnit[]
+
+  @@index([orgId, displayName])
+  @@index([orgId, docNumber])
+  @@index([orgId, isOwner])
+  @@index([orgId, isTenant])
+}
+
+// ---------------------------------------------------------------------------
+//  INMUEBLES
+// ---------------------------------------------------------------------------
+
+/// Un inmueble fisico: puede ser una casa suelta o un edificio con N unidades.
+model Property {
+  id    String @id @default(cuid())
+  orgId String
+
+  name          String
+  /// HOUSE | APARTMENT_BUILDING | OFFICE | RETAIL | WAREHOUSE | LAND | MIXED
+  kind          String  @default("APARTMENT_BUILDING")
+  addressLine   String
+  addressNumber String?
+  neighborhood  String?
+  city          String
+  province      String?
+  postalCode    String?
+  country       String  @default("AR")
+  latitude      Float?
+  longitude     Float?
+
+  /// Datos del consorcio (AR): administrador y contacto para expensas.
+  hoaName    String?
+  hoaContact String?
+  notes      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  units Unit[]
+
+  documents   Document[]
+  maintenance MaintenanceRequest[]
+
+  @@index([orgId, city])
+  @@index([orgId, name])
+}
+
+/// Unidad locativa. Es la cosa que se alquila y sobre la que se firma contrato.
+model Unit {
+  id         String @id @default(cuid())
+  orgId      String
+  propertyId String
+
+  /// "PB A", "3B", "Lote 12". Unico dentro de la propiedad.
+  label  String
+  /// AVAILABLE | OCCUPIED | RESERVED | MAINTENANCE | INACTIVE
+  status String @default("AVAILABLE")
+  /// APARTMENT | HOUSE | OFFICE | RETAIL | GARAGE | STORAGE | WAREHOUSE | LAND
+  kind   String @default("APARTMENT")
+
+  rooms         Int?
+  bedrooms      Int?
+  bathrooms     Int?
+  areaTotalM2   Float?
+  areaCoveredM2 Float?
+  floor         String?
+  hasGarage     Boolean @default(false)
+  furnished     Boolean @default(false)
+  petsAllowed   Boolean @default(false)
+  /// CSV simple; se normaliza en la fase de publicacion a portales.
+  amenities     String?
+
+  /// Precio de lista para publicacion (centavos). No es el alquiler vigente.
+  listPriceCents BigInt?
+  listCurrency   String  @default("ARS")
+
+  /// Identificadores fiscales del inmueble (AR): partida inmobiliaria, cta. ABL.
+  cadastralId String?
+  notes       String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  property Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  ownerships  Ownership[]
+  leases      Lease[]
+  maintenance MaintenanceRequest[]
+  documents   Document[]
+  leads       Lead[]
+  listings    Listing[]
+
+  @@unique([propertyId, label])
+  @@index([orgId, status])
+}
+
+/// Titularidad de una unidad. Soporta condominio: varios propietarios con
+/// porcentajes que deben sumar 1.0 (validado en la capa de servicio).
+model Ownership {
+  id      String @id @default(cuid())
+  unitId  String
+  ownerId String
+
+  /// Fraccion de titularidad (0..1). 1.0 = propietario unico.
+  share     Float     @default(1)
+  startDate DateTime  @default(now())
+  endDate   DateTime?
+  isPrimary Boolean   @default(true)
+
+  createdAt DateTime @default(now())
+
+  unit  Unit    @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  owner Contact @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@unique([unitId, ownerId, startDate])
+  @@index([ownerId])
+}
+
+// ---------------------------------------------------------------------------
+//  CONTRATOS
+// ---------------------------------------------------------------------------
+
+/// Contrato de locacion. Corazon del sistema.
+model Lease {
+  id     String @id @default(cuid())
+  orgId  String
+  unitId String
+
+  /// Numero visible del contrato (serie por organizacion).
+  number      String
+  /// DRAFT | ACTIVE | ENDING | ENDED | TERMINATED | RENEWED
+  status      String    @default("DRAFT")
+  startDate   DateTime
+  endDate     DateTime
+  /// Fecha real de entrega de llaves / desocupacion anticipada.
+  moveInDate  DateTime?
+  moveOutDate DateTime?
+
+  currency         String @default("ARS")
+  /// Alquiler VIGENTE hoy, en centavos. Se actualiza en cada ajuste aplicado.
+  currentRentCents BigInt
+  /// Alquiler original del contrato. Nunca cambia. Base de auditoria.
+  baseRentCents    BigInt
+
+  // -- Motor de ajuste ------------------------------------------------------
+  /// ICL | IPC | UVA | CER | CVS | FIXED_PCT | NONE
+  adjustmentIndex      String    @default("ICL")
+  /// Cada cuantos meses se ajusta (3 = trimestral, 6 = semestral, 12 = anual).
+  adjustmentMonths     Int       @default(3)
+  /// Si adjustmentIndex = FIXED_PCT: porcentaje por periodo (0.08 = 8%).
+  adjustmentFixedPct   Float?
+  /// Proxima fecha en que corresponde ajustar. La calcula el motor de devengo.
+  nextAdjustmentDate   DateTime?
+  /// Fecha desde la que se mide el indice para el proximo ajuste.
+  adjustmentAnchorDate DateTime?
+
+  // -- Cobranza -------------------------------------------------------------
+  /// Dia del mes en que vence la cuota.
+  dueDay       Int   @default(10)
+  /// Dias de gracia antes de aplicar punitorios.
+  graceDays    Int   @default(0)
+  /// Interes punitorio diario (0.001 = 0,1%/dia).
+  punitiveRate Float @default(0.001)
+
+  // -- Honorarios de administracion -----------------------------------------
+  /// Comision de la inmobiliaria (0.08 = 8%).
+  commissionRate       Float   @default(0.08)
+  /// PERCENT_OF_RENT | PERCENT_OF_COLLECTED | FIXED
+  commissionMode       String  @default("PERCENT_OF_COLLECTED")
+  commissionFixedCents BigInt?
+
+  // -- Deposito en garantia -------------------------------------------------
+  depositCents    BigInt  @default(0)
+  depositMonths   Int     @default(1)
+  depositReturned Boolean @default(false)
+
+  /// PROPERTY | SURETY_BOND | SALARY | INSURANCE | DEPOSIT | NONE
+  guaranteeKind  String?
+  guaranteeNotes String?
+
+  /// Si el monto pactado incluye expensas dentro del alquiler (afecta el ajuste).
+  rentIncludesExpensas Boolean @default(false)
+
+  notes String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  unit Unit         @relation(fields: [unitId], references: [id], onDelete: Restrict)
+
+  parties          LeaseParty[]
+  recurringCharges LeaseRecurringCharge[]
+  adjustments      LeaseAdjustment[]
+  invoices         Invoice[]
+  payments         Payment[]
+  documents        Document[]
+  settlementLines  SettlementLine[]
+
+  @@unique([orgId, number])
+  @@index([orgId, status])
+  @@index([unitId])
+  @@index([orgId, endDate])
+}
+
+/// Vincula personas a un contrato con un rol. Soporta co-inquilinos y N garantes.
+model LeaseParty {
+  id        String @id @default(cuid())
+  leaseId   String
+  contactId String
+
+  /// TENANT | GUARANTOR | COSIGNER | OCCUPANT
+  role      String
+  /// Si es TENANT: responsabilidad solidaria por el total.
+  isPrimary Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  lease   Lease   @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Restrict)
+
+  @@unique([leaseId, contactId, role])
+  @@index([contactId])
+}
+
+/// Conceptos que se facturan todos los meses ademas del alquiler:
+/// expensas, ABL, Aysa, cochera, seguro de caucion.
+model LeaseRecurringCharge {
+  id      String @id @default(cuid())
+  leaseId String
+
+  /// RENT | EXPENSAS | ABL | WATER | GAS | ELECTRICITY | INSURANCE | PARKING | OTHER
+  kind        String
+  label       String
+  /// FIXED = importe fijo; VARIABLE = se carga cada mes a mano (ej. expensas reales).
+  amountMode  String @default("FIXED")
+  amountCents BigInt @default(0)
+
+  /// Quien se queda con este importe. Define la liquidacion al propietario.
+  /// OWNER | AGENCY | THIRD_PARTY
+  payableTo         String  @default("THIRD_PARTY")
+  /// Si el concepto se ajusta junto con el alquiler.
+  followsAdjustment Boolean @default(false)
+  isActive          Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lease Lease @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+
+  @@index([leaseId, isActive])
+}
+
+/// Historial inmutable de ajustes aplicados. Es la prueba ante un reclamo.
+model LeaseAdjustment {
+  id      String @id @default(cuid())
+  leaseId String
+
+  effectiveDate     DateTime
+  indexKind         String
+  /// Valor del indice en la fecha ancla (inicio del periodo).
+  indexFrom         Float?
+  /// Valor del indice en la fecha de ajuste.
+  indexTo           Float?
+  /// Coeficiente aplicado: indexTo / indexFrom.
+  coefficient       Float
+  previousRentCents BigInt
+  newRentCents      BigInt
+  /// APPLIED | SIMULATED | REVERSED
+  status            String   @default("APPLIED")
+  notes             String?
+
+  createdAt DateTime @default(now())
+
+  lease Lease @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+
+  @@index([leaseId, effectiveDate])
+}
+
+/// Serie historica de indices. Alimenta el motor de ajuste.
+/// countryCode permite servir AR (ICL/IPC/UVA/CER) y otros paises.
+model IndexValue {
+  id          String   @id @default(cuid())
+  countryCode String   @default("AR")
+  /// ICL | IPC | UVA | CER | CVS
+  kind        String
+  /// Fecha del valor. ICL y UVA son diarios; IPC es mensual.
+  date        DateTime
+  value       Float
+  source      String?
+
+  createdAt DateTime @default(now())
+
+  @@unique([countryCode, kind, date])
+  @@index([countryCode, kind, date])
+}
+
+// ---------------------------------------------------------------------------
+//  DEVENGO Y COBRANZA
+// ---------------------------------------------------------------------------
+
+/// Cuota mensual emitida al inquilino. Un Invoice = un periodo de un contrato.
+model Invoice {
+  id      String @id @default(cuid())
+  orgId   String
+  leaseId String
+
+  number      String
+  periodYear  Int
+  periodMonth Int
+  issueDate   DateTime
+  dueDate     DateTime
+
+  currency      String @default("ARS")
+  /// Suma de items. Denormalizado para listados; lo recalcula el servicio.
+  subtotalCents BigInt @default(0)
+  /// Punitorios acumulados al dia de hoy.
+  punitiveCents BigInt @default(0)
+  totalCents    BigInt @default(0)
+  paidCents     BigInt @default(0)
+
+  /// DRAFT | ISSUED | PARTIAL | PAID | OVERDUE | VOID
+  status String  @default("DRAFT")
+  notes  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  lease Lease        @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+
+  items       InvoiceItem[]
+  allocations PaymentAllocation[]
+
+  @@unique([orgId, number])
+  @@unique([leaseId, periodYear, periodMonth])
+  @@index([orgId, status])
+  @@index([orgId, dueDate])
+}
+
+/// Renglon de la cuota. `payableTo` es lo que hace posible la liquidacion:
+/// cada peso cobrado sabe a quien pertenece.
+model InvoiceItem {
+  id        String @id @default(cuid())
+  invoiceId String
+
+  /// RENT | EXPENSAS | ABL | WATER | GAS | ELECTRICITY | INSURANCE | PARKING
+  /// | PUNITIVE | ADJUSTMENT | DISCOUNT | OTHER
+  kind        String
+  label       String
+  quantity    Float  @default(1)
+  amountCents BigInt
+  /// OWNER | AGENCY | THIRD_PARTY
+  payableTo   String @default("OWNER")
+  /// Orden de imputacion de pagos parciales (menor = se cancela primero).
+  priority    Int    @default(100)
+
+  createdAt DateTime @default(now())
+
+  invoice     Invoice             @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  allocations PaymentAllocation[]
+
+  @@index([invoiceId])
+}
+
+/// Cobro recibido. Puede cancelar varias cuotas (imputacion en cascada).
+model Payment {
+  id      String  @id @default(cuid())
+  orgId   String
+  leaseId String?
+  /// Quien pago.
+  payerId String?
+
+  /// Numero de recibo (serie por organizacion, sin huecos).
+  receiptNumber    String?
+  paymentDate      DateTime
+  currency         String   @default("ARS")
+  amountCents      BigInt
+  /// Parte del pago aun no imputada a ninguna cuota (a cuenta).
+  unallocatedCents BigInt   @default(0)
+
+  /// CASH | TRANSFER | CHECK | CARD | MERCADOPAGO | DEBIT | OTHER
+  method     String  @default("TRANSFER")
+  reference  String?
+  /// Id del pago en la pasarela (Mercado Pago). Unico por organizacion: es lo
+  /// que impide que un webhook repetido registre el mismo cobro dos veces.
+  externalId String?
+  /// RECEIVED | DEPOSITED | RECONCILED | BOUNCED | VOID
+  status     String  @default("RECEIVED")
+  notes      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  lease Lease?       @relation(fields: [leaseId], references: [id], onDelete: SetNull)
+  payer Contact?     @relation(fields: [payerId], references: [id], onDelete: SetNull)
+
+  allocations     PaymentAllocation[]
+  settlementLines SettlementLine[]
+
+  @@unique([orgId, receiptNumber])
+  @@unique([orgId, externalId])
+  @@index([orgId, paymentDate])
+  @@index([leaseId])
+}
+
+/// Imputacion de un pago a un renglon concreto de una cuota.
+/// Trabajar a nivel de item (y no de invoice) es lo que permite saber
+/// exactamente cuanto de lo cobrado le corresponde al propietario.
+model PaymentAllocation {
+  id            String  @id @default(cuid())
+  paymentId     String
+  invoiceId     String
+  invoiceItemId String?
+
+  amountCents BigInt
+  /// Copia de InvoiceItem.payableTo al momento de imputar (inmutable).
+  payableTo   String    @default("OWNER")
+  /// Marca que la imputacion ya fue rendida a TODOS sus titulares. El detalle
+  /// por propietario vive en `SettledShare`: en un condominio cada condomino
+  /// se liquida por separado y en fechas distintas.
+  settledAt   DateTime?
+
+  createdAt DateTime @default(now())
+
+  payment     Payment      @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  invoice     Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoiceItem InvoiceItem? @relation(fields: [invoiceItemId], references: [id], onDelete: SetNull)
+
+  settlementLines SettlementLine[]
+  settledShares   SettledShare[]
+
+  @@index([paymentId])
+  @@index([invoiceId])
+  @@index([payableTo, settledAt])
+}
+
+// ---------------------------------------------------------------------------
+//  LIQUIDACION A PROPIETARIOS
+// ---------------------------------------------------------------------------
+
+/// La parte de una imputacion que ya se le rindio a un propietario.
+///
+/// Existe por el condominio: si el sellado fuera por imputacion, liquidarle a
+/// un condomino sellaria tambien la parte del otro, que quedaria sin cobrar
+/// para siempre. La unicidad (imputacion, propietario) es la garantia en la
+/// base de que ningun peso se rinde dos veces al mismo titular, aunque dos
+/// operadores liquiden a la vez.
+model SettledShare {
+  id           String @id @default(cuid())
+  allocationId String
+  ownerId      String
+  settlementId String
+  amountCents  BigInt
+
+  createdAt DateTime @default(now())
+
+  allocation PaymentAllocation @relation(fields: [allocationId], references: [id], onDelete: Cascade)
+  owner      Contact           @relation("SettledShareOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  settlement OwnerSettlement   @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+
+  @@unique([allocationId, ownerId])
+  @@index([settlementId])
+}
+
+/// Rendicion mensual al propietario:
+/// bruto cobrado (payableTo=OWNER) - honorarios - retenciones/gastos = neto.
+model OwnerSettlement {
+  id      String @id @default(cuid())
+  orgId   String
+  ownerId String
+
+  number      String
+  periodYear  Int
+  periodMonth Int
+  issueDate   DateTime
+  currency    String   @default("ARS")
+
+  /// Total cobrado al inquilino que pertenece al propietario.
+  grossCents      BigInt @default(0)
+  /// Honorarios de administracion retenidos por la inmobiliaria.
+  commissionCents BigInt @default(0)
+  /// Otros descuentos: reparaciones, ABL adelantado, retenciones impositivas.
+  deductionCents  BigInt @default(0)
+  /// grossCents - commissionCents - deductionCents.
+  netCents        BigInt @default(0)
+
+  /// DRAFT | ISSUED | PAID | VOID
+  status       String    @default("DRAFT")
+  paidAt       DateTime?
+  payMethod    String?
+  payReference String?
+  notes        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  owner Contact      @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  lines  SettlementLine[]
+  shares SettledShare[]
+
+  @@unique([orgId, number])
+  @@index([orgId, ownerId, periodYear, periodMonth])
+  @@index([orgId, status])
+}
+
+/// Renglon de la liquidacion. Puede venir de una imputacion cobrada (ingreso)
+/// o ser un descuento cargado a mano (egreso).
+model SettlementLine {
+  id           String @id @default(cuid())
+  settlementId String
+
+  /// COLLECTED | COMMISSION | DEDUCTION | ADJUSTMENT
+  kind        String
+  label       String
+  /// Positivo suma al neto, negativo lo resta.
+  amountCents BigInt
+
+  leaseId      String?
+  paymentId    String?
+  allocationId String?
+  /// Orden de trabajo que origino el descuento.
+  ///
+  /// Es lo que impide descontarle dos veces la misma reparacion al propietario:
+  /// `findDeductibleWorkOrders` excluye las ordenes que ya tienen un renglon en
+  /// una liquidacion no anulada. Sin este vinculo, un operador que rehace una
+  /// liquidacion vuelve a cargar el importe a mano y nadie lo detecta.
+  workOrderId  String?
+
+  createdAt DateTime @default(now())
+
+  settlement OwnerSettlement    @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+  lease      Lease?             @relation(fields: [leaseId], references: [id], onDelete: SetNull)
+  payment    Payment?           @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  allocation PaymentAllocation? @relation(fields: [allocationId], references: [id], onDelete: SetNull)
+  workOrder  WorkOrder?         @relation(fields: [workOrderId], references: [id], onDelete: SetNull)
+
+  @@index([settlementId])
+  @@index([workOrderId])
+}
+
+// ---------------------------------------------------------------------------
+//  CONTABILIDAD (partida doble)
+// ---------------------------------------------------------------------------
+
+model Account {
+  id    String @id @default(cuid())
+  orgId String
+
+  code     String
+  name     String
+  /// ASSET | LIABILITY | EQUITY | INCOME | EXPENSE
+  type     String
+  /// Cuenta de fondos de terceros (trust): dinero que no es de la inmobiliaria.
+  isTrust  Boolean @default(false)
+  isActive Boolean @default(true)
+  parentId String?
+
+  createdAt DateTime @default(now())
+
+  org      Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  parent   Account?      @relation("AccountTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children Account[]     @relation("AccountTree")
+  lines    JournalLine[]
+
+  @@unique([orgId, code])
+  @@index([orgId, type])
+}
+
+model JournalEntry {
+  id    String @id @default(cuid())
+  orgId String
+
+  entryDate   DateTime
+  description String
+  /// INVOICE | PAYMENT | SETTLEMENT | MANUAL | ADJUSTMENT
+  sourceType  String
+  sourceId    String?
+  /// POSTED | DRAFT | REVERSED
+  status      String   @default("POSTED")
+
+  createdAt DateTime @default(now())
+
+  org   Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  lines JournalLine[]
+
+  @@index([orgId, entryDate])
+  @@index([sourceType, sourceId])
+}
+
+model JournalLine {
+  id        String @id @default(cuid())
+  entryId   String
+  accountId String
+
+  debitCents  BigInt  @default(0)
+  creditCents BigInt  @default(0)
+  memo        String?
+  /// Dimensiones analiticas: permiten un balance por propiedad o por propietario.
+  leaseId     String?
+  unitId      String?
+  contactId   String?
+
+  entry   JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  account Account      @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([entryId])
+  @@index([accountId])
+}
+
+// ---------------------------------------------------------------------------
+//  MANTENIMIENTO
+// ---------------------------------------------------------------------------
+
+model MaintenanceRequest {
+  id         String  @id @default(cuid())
+  orgId      String
+  propertyId String?
+  unitId     String?
+
+  number            String
+  title             String
+  description       String?
+  /// LOW | MEDIUM | HIGH | EMERGENCY
+  priority          String  @default("MEDIUM")
+  /// OPEN | ASSIGNED | IN_PROGRESS | ON_HOLD | RESOLVED | CLOSED | CANCELLED
+  status            String  @default("OPEN")
+  /// TENANT | OWNER | STAFF | INSPECTION
+  reportedBy        String  @default("TENANT")
+  reporterContactId String?
+
+  /// OWNER | TENANT | AGENCY | INSURANCE | UNDECIDED
+  costResponsibility String @default("UNDECIDED")
+
+  openedAt   DateTime  @default(now())
+  resolvedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  property Property?    @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  unit     Unit?        @relation(fields: [unitId], references: [id], onDelete: SetNull)
+
+  workOrders WorkOrder[]
+  documents  Document[]
+
+  @@unique([orgId, number])
+  @@index([orgId, status])
+}
+
+model WorkOrder {
+  id        String  @id @default(cuid())
+  orgId     String
+  requestId String
+  vendorId  String?
+
+  number      String
+  description String?
+  /// PENDING | SCHEDULED | IN_PROGRESS | DONE | INVOICED | PAID | CANCELLED
+  status      String    @default("PENDING")
+  scheduledAt DateTime?
+  completedAt DateTime?
+
+  quotedCents   BigInt?
+  actualCents   BigInt?
+  currency      String  @default("ARS")
+  /// Si el costo se le descuenta al propietario en la liquidacion.
+  chargeToOwner Boolean @default(true)
+  notes         String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org     Organization       @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  request MaintenanceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  vendor  Contact?           @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+
+  documents       Document[]
+  settlementLines SettlementLine[]
+
+  @@unique([orgId, number])
+  @@index([orgId, status])
+}
+
+// ---------------------------------------------------------------------------
+//  CRM
+// ---------------------------------------------------------------------------
+
+model Lead {
+  id        String  @id @default(cuid())
+  orgId     String
+  contactId String?
+  unitId    String?
+
+  fullName       String
+  email          String?
+  phone          String?
+  /// WEB | PORTAL | REFERRAL | WALK_IN | PHONE | WHATSAPP | SOCIAL | OTHER
+  source         String  @default("WEB")
+  /// RENT | BUY
+  interest       String  @default("RENT")
+  /// NEW | CONTACTED | QUALIFIED | VISIT_SCHEDULED | VISITED | OFFER | WON | LOST
+  status         String  @default("NEW")
+  budgetCents    BigInt?
+  /// Moneda del presupuesto: las compras se hablan en USD, los alquileres en ARS.
+  budgetCurrency String  @default("ARS")
+  message        String?
+  notes          String?
+
+  /// BUSQUEDA: lo que el cliente quiere. Es lo que permite cruzar automaticamente
+  /// cada publicacion nueva contra todos los interesados.
+  /// CSV de UNIT_KINDS; vacio = cualquiera.
+  searchKinds  String?
+  /// CSV de barrios o ciudades; vacio = cualquiera.
+  searchZones  String?
+  minBedrooms  Int?
+  /// Publicacion puntual por la que consulto (si vino de un aviso).
+  listingId    String?
+  /// Agente responsable del seguimiento (el setter).
+  assignedToId String?
+  /// Closer al que el setter le paso el prospecto ya avanzado para cerrar.
+  closerId     String?
+  handedOffAt  DateTime?
+  lostReason   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org        Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  contact    Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  unit       Unit?        @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  listing    Listing?     @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  assignedTo User?        @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  closer     User?        @relation("LeadCloser", fields: [closerId], references: [id], onDelete: SetNull)
+
+  activities    Activity[]
+  deals         Deal[]
+  conversations Conversation[]
+
+  @@index([orgId, status])
+}
+
+/// Bitacora comercial y operativa: llamadas, visitas, notas, emails.
+model Activity {
+  id        String  @id @default(cuid())
+  orgId     String
+  userId    String?
+  leadId    String?
+  contactId String?
+  /// Publicacion visitada o mostrada. Permite contar visitas por aviso.
+  listingId String?
+
+  /// NOTE | CALL | EMAIL | WHATSAPP | VISIT | TASK | MEETING
+  kind    String    @default("NOTE")
+  subject String
+  body    String?
+  dueAt   DateTime?
+  doneAt  DateTime?
+
+  createdAt DateTime @default(now())
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user    User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  lead    Lead?        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  contact Contact?     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  listing Listing?     @relation(fields: [listingId], references: [id], onDelete: SetNull)
+
+  @@index([orgId, createdAt])
+  @@index([orgId, dueAt])
+}
+
+/// Publicacion (captacion): una unidad ofrecida en venta o alquiler.
+///
+/// Es la pieza que convierte el sistema en un CRM de agencia: la inmobiliaria
+/// vive de sus avisos. Una misma unidad puede tener una publicacion de venta y
+/// otra de alquiler a la vez, por eso es un modelo propio y no campos de Unit.
+model Listing {
+  id     String @id @default(cuid())
+  orgId  String
+  unitId String
+
+  /// Numerador correlativo, sirve de codigo de aviso ("PUB-000012").
+  code      String
+  /// SALE | RENT
+  operation String
+  /// DRAFT | ACTIVE | RESERVED | CLOSED | PAUSED
+  status    String @default("ACTIVE")
+
+  priceCents    BigInt
+  /// Las ventas en Argentina se publican en USD; los alquileres en ARS.
+  currency      String  @default("USD")
+  /// Expensas mensuales informadas en el aviso.
+  expensesCents BigInt?
+
+  title       String
+  description String?
+  /// Una URL por linea. ponytail: URLs externas; subida de archivos cuando haya storage.
+  photoUrls   String?
+  /// Visible en la ficha publica y en el feed para portales.
+  isPublic    Boolean @default(true)
+
+  /// Autorizacion del propietario: exclusividad, vencimiento y honorarios.
+  exclusive          Boolean   @default(false)
+  authorizationUntil DateTime?
+  commissionPct      Float?
+
+  agentId     String?
+  publishedAt DateTime?
+  closedAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org        Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  unit       Unit         @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  agent      User?        @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  leads      Lead[]
+  activities Activity[]
+  deals      Deal[]
+
+  @@unique([orgId, code])
+  @@index([orgId, status, operation])
+}
+
+/// Operacion comercial: el cierre de una publicacion con un cliente.
+///
+/// Recorre RESERVED (reserva o sena) -> SIGNED (boleto o firma del contrato) ->
+/// CLOSED (escritura o entrega). FALLEN si se cae en el camino.
+model Deal {
+  id        String  @id @default(cuid())
+  orgId     String
+  number    String
+  listingId String
+  /// Comprador o inquilino.
+  buyerId   String
+  leadId    String?
+  /// Closer: quien cerro la operacion con el comprador.
+  agentId   String?
+  /// Captador: quien trajo la propiedad (por defecto, el agente del aviso).
+  captorId  String?
+
+  /// SALE | RENT (copiada de la publicacion al crearse)
+  operation String
+  /// RESERVED | SIGNED | CLOSED | FALLEN
+  status    String @default("RESERVED")
+
+  priceCents   BigInt
+  currency     String    @default("USD")
+  /// Reserva o sena entregada por el comprador.
+  depositCents BigInt?
+  depositDate  DateTime?
+
+  /// Honorarios de cada punta, en porcentaje del precio.
+  buyerCommissionPct  Float?
+  sellerCommissionPct Float?
+
+  signingDate  DateTime?
+  closingDate  DateTime?
+  fallenReason String?
+  notes        String?
+
+  /// Parte de los honorarios de la agencia que cobra cada uno (0.2 = 20%).
+  captorSharePct Float?
+  closerSharePct Float?
+  /// Cuando se le pago su comision a cada uno.
+  captorPaidAt   DateTime?
+  closerPaidAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  listing Listing      @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  buyer   Contact      @relation("DealBuyer", fields: [buyerId], references: [id], onDelete: Restrict)
+  lead    Lead?        @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  agent   User?        @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  captor  User?        @relation("DealCaptor", fields: [captorId], references: [id], onDelete: SetNull)
+
+  @@unique([orgId, number])
+  @@index([orgId, status])
+}
+
+// ---------------------------------------------------------------------------
+//  SOPORTE TRANSVERSAL
+// ---------------------------------------------------------------------------
+
+/// Archivos adjuntos. Relacion opcional a cada entidad en vez de polimorfismo
+/// por string: conserva integridad referencial y permite borrado en cascada.
+model Document {
+  id    String @id @default(cuid())
+  orgId String
+
+  name             String
+  /// CONTRACT | ID | RECEIPT | SETTLEMENT | INVOICE | PHOTO | INSPECTION | INSURANCE | OTHER
+  kind             String  @default("OTHER")
+  mimeType         String?
+  sizeBytes        Int?
+  storageKey       String
+  /// Visible en el portal del inquilino / propietario.
+  isPublicToPortal Boolean @default(false)
+
+  contactId   String?
+  propertyId  String?
+  unitId      String?
+  leaseId     String?
+  requestId   String?
+  workOrderId String?
+
+  createdAt DateTime @default(now())
+
+  org       Organization        @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  contact   Contact?            @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  property  Property?           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  unit      Unit?               @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  lease     Lease?              @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  request   MaintenanceRequest? @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  workOrder WorkOrder?          @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, kind])
+}
+
+/// Numeradores sin huecos por organizacion y tipo de documento.
+/// Se incrementan dentro de la misma transaccion que crea el documento.
+model NumberSeries {
+  id    String @id @default(cuid())
+  orgId String
+
+  /// LEASE | INVOICE | RECEIPT | SETTLEMENT | MAINTENANCE | WORK_ORDER
+  kind    String
+  prefix  String @default("")
+  padding Int    @default(6)
+  next    Int    @default(1)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, kind])
+}
+
+/// Rastro de auditoria. Obligatorio en un sistema que mueve fondos de terceros.
+model AuditLog {
+  id     String  @id @default(cuid())
+  orgId  String
+  userId String?
+
+  /// CREATE | UPDATE | DELETE | LOGIN | POST | VOID
+  action     String
+  entityType String
+  entityId   String?
+  /// Snapshot JSON del antes/despues.
+  changes    String?
+  ipAddress  String?
+
+  createdAt DateTime @default(now())
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([orgId, createdAt])
+  @@index([entityType, entityId])
+}
+
+model Notification {
+  id     String  @id @default(cuid())
+  orgId  String
+  userId String?
+
+  /// RENT_DUE | RENT_OVERDUE | ADJUSTMENT_DUE | LEASE_EXPIRING | MAINTENANCE | SETTLEMENT | SYSTEM
+  kind     String
+  title    String
+  body     String?
+  link     String?
+  severity String    @default("INFO")
+  readAt   DateTime?
+
+  createdAt DateTime @default(now())
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([orgId, userId, readAt])
+}
+
+// ---------------------------------------------------------------------------
+//  INTEGRACIONES EXTERNAS
+// ---------------------------------------------------------------------------
+
+/// Credenciales de un servicio externo, por organizacion.
+///
+/// En un SaaS multi-inmobiliaria cada cliente conecta SU numero de WhatsApp, SU
+/// cuenta de Mercado Pago y SU CUIT en ARCA. Guardar esto por organizacion (y no
+/// en variables de entorno) es lo que permite servir a muchas inmobiliarias a
+/// la vez desde una sola instalacion.
+///
+/// SEGURIDAD: `secretsEncrypted` guarda un JSON cifrado con AES-256-GCM usando
+/// una clave maestra del servidor. Nunca se expone al cliente ni se registra en
+/// los logs. Los datos no sensibles (id de telefono, CUIT) van en `config`, que
+/// si se puede mostrar en pantalla.
+model Integration {
+  id    String @id @default(cuid())
+  orgId String
+
+  /// WHATSAPP | OPENAI | MERCADOPAGO | ARCA | EMAIL | PORTAL_ZONAPROP | PORTAL_ARGENPROP | PORTAL_MELI
+  provider String
+  /// Nombre visible cuando hay mas de una cuenta del mismo proveedor.
+  label    String?
+  isActive Boolean @default(false)
+
+  /// JSON con parametros no sensibles. Se puede mostrar en pantalla.
+  config           String?
+  /// JSON cifrado con las credenciales. Nunca sale del servidor.
+  secretsEncrypted String?
+
+  /// Resultado de la ultima verificacion de conexion.
+  lastCheckAt    DateTime?
+  lastCheckOk    Boolean?
+  lastCheckError String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, provider, label])
+  @@index([orgId, provider])
+}
+
+// ---------------------------------------------------------------------------
+//  MOTOR DE AUTOMATIZACION
+// ---------------------------------------------------------------------------
+
+/// Regla de automatizacion configurable por la inmobiliaria.
+///
+/// El objetivo del producto es que el 80-90% de la operacion corra sola. Que las
+/// reglas sean datos y no codigo es lo que permite que cada inmobiliaria decida
+/// cuantos dias antes avisa un vencimiento sin que haya que tocar el sistema.
+model AutomationRule {
+  id    String @id @default(cuid())
+  orgId String
+
+  name     String
+  isActive Boolean @default(true)
+
+  /// Evento que dispara la regla. Ver AUTOMATION_EVENTS en enums.ts.
+  /// RENT_DUE_SOON | RENT_OVERDUE | ADJUSTMENT_DUE | ADJUSTMENT_APPLIED
+  /// | LEASE_EXPIRING | INVOICE_ISSUED | PAYMENT_RECEIVED | SETTLEMENT_ISSUED
+  /// | MAINTENANCE_OPENED | MAINTENANCE_RESOLVED
+  event String
+
+  /// Desplazamiento en dias respecto del hecho. Negativo = antes.
+  /// -5 en RENT_DUE_SOON avisa cinco dias antes del vencimiento.
+  offsetDays Int @default(0)
+
+  /// Cada cuantos dias se repite mientras la condicion siga siendo cierta.
+  /// 0 = una sola vez. Util para la mora: recordar cada 7 dias.
+  repeatEveryDays Int @default(0)
+  /// Tope de repeticiones, para no hostigar a nadie indefinidamente.
+  maxRepeats      Int @default(3)
+
+  /// WHATSAPP | EMAIL | SMS | IN_APP
+  channel  String @default("WHATSAPP")
+  /// TENANT | OWNER | GUARANTOR | STAFF | VENDOR
+  audience String @default("TENANT")
+
+  /// Nombre de la plantilla aprobada por Meta (obligatorio fuera de la ventana
+  /// de 24 horas) o de la plantilla interna de email.
+  templateName String?
+  /// Cuerpo propio, para canales que no exigen plantilla aprobada.
+  bodyTemplate String?
+
+  /// Franja horaria permitida. Nadie quiere un aviso de deuda a las 3 de la manana.
+  sendAfterHour  Int     @default(9)
+  sendBeforeHour Int     @default(20)
+  sendOnWeekends Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org      Organization      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  messages OutboundMessage[]
+
+  @@index([orgId, event, isActive])
+}
+
+/// Mensaje saliente, con patron outbox.
+///
+/// El motor de automatizacion NO llama a WhatsApp directamente: escribe una fila
+/// aca y un worker la despacha. Tres razones:
+///
+///   1. Si Meta esta caido, el mensaje no se pierde: queda PENDING y se reintenta.
+///   2. La deduplicacion es verificable: `dedupeKey` impide que una corrida
+///      repetida le mande dos veces el mismo aviso al mismo inquilino.
+///   3. Queda constancia de que se aviso, con fecha y contenido, que es lo que
+///      hace falta si un inquilino dice que nunca le avisaron.
+model OutboundMessage {
+  id     String  @id @default(cuid())
+  orgId  String
+  ruleId String?
+
+  /// WHATSAPP | EMAIL | SMS | IN_APP
+  channel   String
+  /// Telefono en formato E.164 o direccion de email.
+  toAddress String
+  /// A quien se le manda, para poder mostrar el historial en su ficha.
+  contactId String?
+  leaseId   String?
+
+  templateName String?
+  /// JSON con las variables de la plantilla.
+  variables    String?
+  /// Texto final enviado. Se guarda para poder mostrarlo tal cual salio.
+  body         String?
+
+  /// Clave de deduplicacion: mismo evento + destinatario + periodo.
+  /// Es lo que hace que correr el motor dos veces sea inofensivo.
+  dedupeKey String
+
+  /// PENDING | SENDING | SENT | DELIVERED | READ | FAILED | CANCELLED | SKIPPED
+  status       String    @default("PENDING")
+  /// Momento a partir del cual se puede enviar (respeta la franja horaria).
+  scheduledFor DateTime
+  sentAt       DateTime?
+  deliveredAt  DateTime?
+  readAt       DateTime?
+
+  attempts   Int     @default(0)
+  lastError  String?
+  /// Identificador del proveedor, para cruzar los webhooks de estado.
+  providerId String?
+  /// Costo informado por el proveedor, en centavos.
+  costCents  Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org  Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  rule AutomationRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+
+  @@unique([orgId, dedupeKey])
+  @@index([status, scheduledFor])
+  @@index([orgId, contactId])
+  @@index([providerId])
+}
+
+// ---------------------------------------------------------------------------
+//  BOT DE WHATSAPP
+// ---------------------------------------------------------------------------
+
+/// Conversacion con un contacto por un canal de mensajeria.
+///
+/// La ventana de servicio de 24 horas de WhatsApp se controla con
+/// `windowExpiresAt`: dentro de la ventana se puede responder con texto libre;
+/// fuera, solo con una plantilla aprobada. Desde el 1/10/2026 Meta ademas cobra
+/// cada mensaje de servicio saliente, asi que el bot esta pensado para resolver
+/// en pocos turnos, no para conversar.
+model Conversation {
+  id    String @id @default(cuid())
+  orgId String
+
+  /// WHATSAPP | WEB
+  channel   String  @default("WHATSAPP")
+  /// Telefono en E.164. Es la identidad del interlocutor antes de reconocerlo.
+  address   String
+  contactId String?
+
+  /// BOT | HUMAN | CLOSED
+  /// En HUMAN el bot deja de responder hasta que alguien se lo devuelva.
+  handledBy       String    @default("BOT")
+  /// Momento en que vence la ventana de 24 horas de WhatsApp.
+  windowExpiresAt DateTime?
+
+  /// Resumen del historial viejo, para no mandar toda la conversacion al modelo
+  /// en cada turno. Es lo que mantiene acotado el costo por mensaje.
+  summary String?
+
+  /// Quien del equipo la atiende. Null = cola sin asignar.
+  assignedToId  String?
+  /// Prospecto que genero, si escribio alguien que no esta en la cartera.
+  leadId        String?
+  /// Desde cuando el cliente espera a una persona: se marca al derivar o al
+  /// escribir mientras la atiende el equipo, y se borra cuando alguien responde.
+  awaitingSince DateTime?
+
+  lastMessageAt    DateTime  @default(now())
+  escalatedAt      DateTime?
+  escalationReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org        Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  contact    Contact?      @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  assignedTo User?         @relation("ConversationAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  lead       Lead?         @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  messages   ChatMessage[]
+
+  @@unique([orgId, channel, address])
+  @@index([orgId, assignedToId])
+  @@index([orgId, handledBy, lastMessageAt])
+}
+
+/// Un turno de la conversacion.
+model ChatMessage {
+  id             String @id @default(cuid())
+  conversationId String
+
+  /// USER | ASSISTANT | SYSTEM | TOOL | AGENT
+  role   String
+  body   String
+  /// Quien del equipo escribio un mensaje AGENT. Es lo que permite supervisar.
+  userId String?
+
+  /// Si el turno fue una llamada a una funcion: nombre, argumentos y resultado.
+  toolName   String?
+  toolArgs   String?
+  toolResult String?
+
+  /// Identificador del mensaje en el proveedor, para cruzar webhooks. Unico:
+  /// un webhook reenviado por Meta no puede cargar el mismo mensaje dos veces.
+  providerId String? @unique
+  /// Tokens consumidos, para poder medir el costo real del bot.
+  tokensIn   Int?
+  tokensOut  Int?
+
+  createdAt DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+//  CONSORCIOS (administracion de propiedad horizontal)
+// ---------------------------------------------------------------------------
+
+/// Edificio que la inmobiliaria administra como consorcio. Tiene su propia
+/// plata (cuenta del consorcio) y sus propias unidades funcionales: no se
+/// mezcla con Inmuebles, que son las unidades que la inmobiliaria alquila.
+model Consortium {
+  id    String @id @default(cuid())
+  orgId String
+
+  name        String
+  /// CUIT del consorcio (exigido en la liquidacion por Ley 941).
+  cuit        String?
+  addressLine String
+  city        String  @default("Ciudad Autonoma de Buenos Aires")
+
+  /// Fondo de reserva como fraccion de las expensas ordinarias (0.05 = 5%).
+  reserveRate      Float @default(0.05)
+  /// Interes por mora mensual sobre la deuda anterior (0.03 = 3% mensual).
+  lateInterestRate Float @default(0.03)
+  /// Dia del mes en que vencen las expensas.
+  dueDay           Int   @default(10)
+
+  /// Saldos al tomar la administracion, en centavos: la caja y el fondo de
+  /// reserva no arrancan en cero en un edificio que ya existia.
+  openingCashCents    BigInt @default(0)
+  openingReserveCents BigInt @default(0)
+
+  /// Cuenta del consorcio, para que los propietarios transfieran.
+  bankCbu   String?
+  bankAlias String?
+  notes     String?
+  isActive  Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org          Organization            @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  units        ConsortiumUnit[]
+  expenses     ConsortiumExpense[]
+  liquidations ConsortiumLiquidation[]
+  payments     ConsortiumPayment[]
+  employees    ConsortiumEmployee[]
+
+  @@index([orgId, name])
+}
+
+/// Unidad funcional. El coeficiente (porcentual del reglamento) define que
+/// parte de cada gasto paga; los de un consorcio suman 100.
+model ConsortiumUnit {
+  id           String @id @default(cuid())
+  orgId        String
+  consortiumId String
+
+  /// "UF 1 - PB A". Unico dentro del consorcio.
+  label               String
+  /// Porcentual del reglamento de copropiedad, en puntos (3.45 = 3,45%).
+  coefficientPct      Float
+  /// Responsable de pago. Opcional: al tomar un edificio no siempre se sabe.
+  ownerId             String?
+  /// Deuda que la unidad traia al tomar la administracion, en centavos.
+  openingBalanceCents BigInt  @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  consortium Consortium          @relation(fields: [consortiumId], references: [id], onDelete: Cascade)
+  owner      Contact?            @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  charges    ConsortiumCharge[]
+  payments   ConsortiumPayment[]
+
+  @@unique([consortiumId, label])
+  @@index([orgId])
+}
+
+/// Gasto del consorcio. Queda "abierto" hasta que una liquidacion lo incluye;
+/// desde ahi esta sellado y no se edita (la liquidacion ya se repartio).
+model ConsortiumExpense {
+  id           String @id @default(cuid())
+  orgId        String
+  consortiumId String
+
+  /// Rubro de la Ley 941: ver CONSORTIUM_EXPENSE_CATEGORIES.
+  category        String
+  /// ORDINARY | EXTRAORDINARY
+  kind            String   @default("ORDINARY")
+  description     String
+  /// Proveedor, CUIT y comprobante: la Ley 941 los exige en la liquidacion.
+  vendorName      String?
+  vendorCuit      String?
+  invoiceNumber   String?
+  date            DateTime
+  amountCents     BigInt
+  /// Pagado con el fondo de reserva: no se prorratea, baja el fondo.
+  paidFromReserve Boolean  @default(false)
+
+  liquidationId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  consortium  Consortium             @relation(fields: [consortiumId], references: [id], onDelete: Cascade)
+  liquidation ConsortiumLiquidation? @relation(fields: [liquidationId], references: [id], onDelete: SetNull)
+
+  @@index([consortiumId, liquidationId])
+}
+
+/// Liquidacion mensual de expensas: reparte los gastos del periodo entre las
+/// unidades y rinde la caja (saldo anterior + cobranzas - gastos).
+///
+/// Los totales se guardan al emitir: la liquidacion es un documento que se
+/// entrego a los propietarios y tiene que poder reimprimirse igual.
+model ConsortiumLiquidation {
+  id           String @id @default(cuid())
+  orgId        String
+  consortiumId String
+  number       String
+
+  periodYear  Int
+  periodMonth Int
+  /// ISSUED | VOID
+  status      String   @default("ISSUED")
+  issueDate   DateTime
+  dueDate     DateTime
+
+  ordinaryCents      BigInt
+  extraordinaryCents BigInt
+  reserveCents       BigInt
+  interestCents      BigInt
+
+  /// Rendicion de caja.
+  cashOpeningCents BigInt
+  cashInCents      BigInt
+  cashOutCents     BigInt
+  cashClosingCents BigInt
+
+  /// Fondo de reserva: saldo anterior + aporte del mes - lo usado.
+  reserveOpeningCents BigInt
+  reserveUsedCents    BigInt
+  reserveClosingCents BigInt
+
+  voidedAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  consortium Consortium          @relation(fields: [consortiumId], references: [id], onDelete: Cascade)
+  charges    ConsortiumCharge[]
+  expenses   ConsortiumExpense[]
+  payments   ConsortiumPayment[]
+
+  @@unique([orgId, number])
+  @@index([consortiumId, periodYear, periodMonth])
+}
+
+/// Lo que le toca pagar a una unidad en una liquidacion.
+model ConsortiumCharge {
+  id            String @id @default(cuid())
+  liquidationId String
+  unitId        String
+
+  /// Saldo de la unidad antes de esta liquidacion (foto para el impreso).
+  previousBalanceCents BigInt
+  interestCents        BigInt
+  ordinaryCents        BigInt
+  extraordinaryCents   BigInt
+  reserveCents         BigInt
+  /// Lo nuevo que suma esta liquidacion: intereses + ordinarias + extraordinarias + fondo.
+  chargeCents          BigInt
+
+  liquidation ConsortiumLiquidation @relation(fields: [liquidationId], references: [id], onDelete: Cascade)
+  unit        ConsortiumUnit        @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([liquidationId, unitId])
+  @@index([unitId])
+}
+
+/// Cobro de expensas a una unidad. Entra en la rendicion de caja de la
+/// primera liquidacion que se emite despues de cargarlo.
+model ConsortiumPayment {
+  id           String @id @default(cuid())
+  orgId        String
+  consortiumId String
+  unitId       String
+  number       String
+
+  date        DateTime
+  amountCents BigInt
+  /// CASH | TRANSFER | CHECK | OTHER
+  method      String   @default("TRANSFER")
+  reference   String?
+
+  liquidationId String?
+  voidedAt      DateTime?
+
+  createdAt DateTime @default(now())
+
+  consortium  Consortium             @relation(fields: [consortiumId], references: [id], onDelete: Cascade)
+  unit        ConsortiumUnit         @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  liquidation ConsortiumLiquidation? @relation(fields: [liquidationId], references: [id], onDelete: SetNull)
+
+  @@unique([orgId, number])
+  @@index([unitId])
+  @@index([consortiumId, liquidationId])
+}
+
+/// Personal del consorcio (encargado, ayudante, suplente), CCT 589/10.
+///
+/// El basico y el adicional por antiguedad los carga el administrador desde la
+/// escala vigente de FATERYH-SUTERH: cambian con cada paritaria y el sistema
+/// no puede adivinarlos. Lo que si hace el sistema son las cuentas.
+model ConsortiumEmployee {
+  id           String @id @default(cuid())
+  orgId        String
+  consortiumId String
+
+  fullName  String
+  cuil      String
+  /// Categoria del convenio, como figura en la escala ("Encargado permanente con vivienda").
+  category  String
+  startDate DateTime
+
+  /// Basico mensual de la categoria, en centavos.
+  basicCents            BigInt
+  /// Adicional por antiguedad por cada ano cumplido, en centavos.
+  seniorityPerYearCents BigInt  @default(0)
+  /// Adicionales fijos: JSON [{ "label": "Retiro de residuos", "cents": 1234500 }].
+  extras                String?
+
+  /// Descuentos al empleado, como fraccion (0.11 = 11%).
+  pensionRate Float @default(0.11)
+  pamiRate    Float @default(0.03)
+  healthRate  Float @default(0.03)
+  unionRate   Float @default(0.02)
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  consortium Consortium          @relation(fields: [consortiumId], references: [id], onDelete: Cascade)
+  payslips   ConsortiumPayslip[]
+
+  @@index([consortiumId])
+}
+
+/// Recibo de sueldo de un mes. Al emitirlo genera los gastos del rubro 1 (el
+/// neto que cobra el empleado y los aportes y contribuciones del F.931), que
+/// entran en la proxima liquidacion de expensas.
+model ConsortiumPayslip {
+  id           String @id @default(cuid())
+  orgId        String
+  consortiumId String
+  employeeId   String
+  number       String
+
+  periodYear  Int
+  periodMonth Int
+  /// ISSUED | VOID
+  status      String   @default("ISSUED")
+  issueDate   DateTime
+
+  /// JSON con los renglones: [{ "label", "kind": "EARNING" | "DEDUCTION", "cents" }].
+  lines                String
+  grossCents           BigInt
+  deductionsCents      BigInt
+  netCents             BigInt
+  /// Contribuciones del empleador (del F.931), cargadas por el administrador.
+  employerChargesCents BigInt @default(0)
+
+  netExpenseId     String?
+  chargesExpenseId String?
+
+  createdAt DateTime @default(now())
+
+  employee ConsortiumEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, number])
+  @@index([employeeId, periodYear, periodMonth])
+}
+
+/// Contador de intentos por clave (login por email, login por IP, registro,
+/// consultas del sitio). Ventana fija: al vencer, el contador vuelve a 1.
+model RateLimit {
+  key         String   @id
+  count       Int
+  windowStart DateTime
+}

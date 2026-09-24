@@ -1,0 +1,81 @@
+/* ==========================================================================
+   Documentos imprimibles
+   --------------------------------------------------------------------------
+   Se fuerza el tema claro: un comprobante se imprime en papel blanco y el modo
+   oscuro gastaria el toner y quedaria ilegible en una fotocopia. Los colores
+   van en valores literales, no en tokens, porque estos documentos tienen que
+   verse igual sin importar la preferencia del usuario.
+   ========================================================================== */
+
+.print-root {
+  --paper: #ffffff;
+  --ink: #111827;
+  --ink-soft: #4b5563;
+  --ink-faint: #9ca3af;
+  --rule: #e5e7eb;
+  --rule-strong: #d1d5db;
+  --brand: #158172;
+
+  background: #f3f4f6;
+  color: var(--ink);
+  min-height: 100vh;
+  padding: 24px 16px 64px;
+}
+
+.sheet {
+  background: var(--paper);
+  color: var(--ink);
+  width: 100%;
+  max-width: 210mm;          /* A4 */
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 18mm 16mm;
+  box-shadow: 0 4px 20px rgb(0 0 0 / 0.1);
+  border-radius: 2px;
+}
+
+.print-bar {
+  max-width: 210mm;
+  margin: 0 auto 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  .print-root {
+    background: #fff;
+    padding: 0;
+  }
+
+  .sheet {
+    box-shadow: none;
+    border-radius: 0;
+    max-width: none;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+  }
+
+  .print-bar,
+  .no-print {
+    display: none !important;
+  }
+
+  /* Un renglon de una tabla de importes no se puede partir entre dos hojas:
+     el operador leeria un concepto sin su monto. */
+  tr,
+  .avoid-break {
+    break-inside: avoid;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+}
