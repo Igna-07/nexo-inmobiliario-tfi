@@ -14,9 +14,14 @@ import {
   Input,
   Money,
   Select,
+  inputClasses,
   type Tone,
 } from "@/components/ui";
 import {
+  COST_RESPONSIBILITIES,
+  COST_RESPONSIBILITY_LABELS,
+  MAINTENANCE_PRIORITIES,
+  MAINTENANCE_PRIORITY_LABELS,
   MAINTENANCE_STATUSES,
   MAINTENANCE_STATUS_LABELS,
   WORK_ORDER_STATUSES,
@@ -24,6 +29,7 @@ import {
 } from "@/lib/domain/enums";
 import {
   createWorkOrderAction,
+  updateRequestAction,
   updateRequestStatusAction,
   updateWorkOrderAction,
   type MaintenanceState,
@@ -68,6 +74,149 @@ export function StatusPanel({
           <SubmitButton label="Actualizar estado" icon={<Check size={14} />} />
         </form>
       </CardBody>
+    </Card>
+  );
+}
+
+/**
+ * Correccion del reclamo: lo que se cargo mal el primer dia.
+ *
+ * Arranca cerrado porque es la accion menos frecuente del panel, y queda
+ * deshabilitado del todo cuando el reclamo ya se cerro (ahi es historia) o
+ * cuando alguna de sus ordenes ya se liquido al propietario.
+ */
+export function RequestEditPanel({
+  requestId,
+  units,
+  current,
+  editable,
+  canRepoint,
+}: {
+  requestId: string;
+  units: { id: string; label: string }[];
+  current: {
+    title: string;
+    description: string;
+    unitId: string;
+    priority: string;
+    costResponsibility: string;
+  };
+  /** El reclamo sigue abierto. */
+  editable: boolean;
+  /** Ninguna orden del reclamo entro en una liquidacion vigente. */
+  canRepoint: boolean;
+}) {
+  const [state, formAction] = useActionState<MaintenanceState, FormData>(updateRequestAction, {});
+  const [open, setOpen] = useState(false);
+
+  if (!editable) {
+    return (
+      <Card>
+        <CardHeader title="Corregir el reclamo" />
+        <CardBody>
+          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+            Un reclamo cerrado no se edita. Si hay algo mal cargado, volvelo a
+            un estado abierto desde el panel de arriba y corregilo.
+          </p>
+        </CardBody>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title="Corregir el reclamo"
+        subtitle="Que pasa, unidad, urgencia y quien paga"
+        action={
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="text-xs font-medium"
+            style={{ color: "var(--accent-text)" }}
+          >
+            {open ? "Cerrar" : "Editar"}
+          </button>
+        }
+      />
+      {open ? (
+        <CardBody className="space-y-3">
+          {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
+          {state.ok && state.message ? <Alert tone="ok">{state.message}</Alert> : null}
+
+          <form action={formAction} className="space-y-3">
+            <input type="hidden" name="requestId" value={requestId} />
+
+            <Field label="Que pasa" error={state.fieldErrors?.title}>
+              <Input name="title" defaultValue={current.title} required />
+            </Field>
+
+            <Field label="Detalle" error={state.fieldErrors?.description}>
+              <textarea
+                name="description"
+                rows={4}
+                defaultValue={current.description}
+                className={inputClasses}
+                style={{ borderColor: "var(--border-strong)" }}
+              />
+            </Field>
+
+            <Field
+              label="Unidad"
+              error={state.fieldErrors?.unitId}
+              hint={
+                canRepoint
+                  ? "Si el reclamo quedo cargado contra otra unidad, cambiala aca"
+                  : "No se puede cambiar: ya hay una orden descontada en una liquidacion"
+              }
+            >
+              <Select
+                name={canRepoint ? "unitId" : undefined}
+                defaultValue={current.unitId}
+                disabled={!canRepoint}
+                required={canRepoint}
+              >
+                <option value="">Elegi una unidad</option>
+                {units.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+
+            {/* Un select deshabilitado no se envia: la unidad actual viaja
+                igual para que la accion no la lea como "sin unidad". */}
+            {!canRepoint ? (
+              <input type="hidden" name="unitId" value={current.unitId} />
+            ) : null}
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Urgencia" error={state.fieldErrors?.priority}>
+                <Select name="priority" defaultValue={current.priority}>
+                  {MAINTENANCE_PRIORITIES.map((p) => (
+                    <option key={p} value={p}>
+                      {MAINTENANCE_PRIORITY_LABELS[p]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+
+              <Field label="A cargo de" error={state.fieldErrors?.costResponsibility}>
+                <Select name="costResponsibility" defaultValue={current.costResponsibility}>
+                  {COST_RESPONSIBILITIES.map((c) => (
+                    <option key={c} value={c}>
+                      {COST_RESPONSIBILITY_LABELS[c]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+
+            <SubmitButton label="Guardar cambios" icon={<Save size={14} />} />
+          </form>
+        </CardBody>
+      ) : null}
     </Card>
   );
 }

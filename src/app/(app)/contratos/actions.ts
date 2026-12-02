@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { parseAmount } from "@/lib/money";
 import { fromDateInput } from "@/lib/dates";
 import { nextAdjustmentDate } from "@/lib/services/index-engine";
+import { isLiveLease, releaseUnit } from "@/lib/services/leases";
 import { nextNumber } from "@/lib/services/numbering";
 import {
   leaseSchema,
@@ -15,7 +16,8 @@ import {
   validateCharges,
   validateParties,
 } from "@/lib/validation/lease";
-import type { IndexKind } from "@/lib/domain/enums";
+import { LEASE_STATUS_LABELS } from "@/lib/domain/enums";
+import type { IndexKind, LeaseStatus } from "@/lib/domain/enums";
 
 export interface FormState {
   ok?: boolean;
@@ -33,6 +35,18 @@ function readForm(formData: FormData, booleans: string[] = []) {
     raw[flag] = formData.get(flag) === "on" || formData.get(flag) === "true";
   }
   return raw;
+}
+
+/**
+ * Si el error viene del EXCLUDE `lease_sin_superposicion` de la base.
+ *
+ * Se mira el texto y no un codigo: Prisma envuelve los errores de constraint de
+ * exclusion (SQLSTATE 23P01) sin mapearlos a un `code` propio, pero el nombre
+ * de la constraint siempre viaja en el mensaje.
+ */
+function isOverlapConstraintError(error: unknown): boolean {
+  const text = error instanceof Error ? error.message : String(error);
+  return text.includes("lease_sin_superposicion");
 }
 
 function keptValues(formData: FormData): Record<string, string> {
@@ -66,6 +80,43 @@ async function persistLease(
   }
 
   const data = parsed.data;
+
+  // --- Si se edita: el contrato existe, es de la org y todavia esta vivo ----
+  //
+  // Un contrato rescindido o finalizado no se edita: es la prueba de una
+  // relacion que ya termino y de la que cuelgan cuotas, cobros y liquidaciones
+  // ya emitidos. Se bloquea entero (en vez de dejar algunos campos) porque
+  // cualquier campo del formulario alimenta a los motores de ajuste, devengo y
+  // liquidacion, que no tienen por que volver a correr sobre un contrato
+  // muerto. Ademas, antes el guardado volvia a marcar la unidad OCUPADA y la
+  // sacaba del pool de disponibles con un contrato muerto detras.
+  let existing: {
+    status: string;
+    unitId: string;
+    adjustmentAnchorDate: Date | null;
+  } | null = null;
+
+  if (leaseId) {
+    existing = await db.lease.findFirst({
+      where: { id: leaseId, orgId },
+      select: { status: true, unitId: true, adjustmentAnchorDate: true },
+    });
+    if (!existing) {
+      return {
+        error: "No existe el contrato que se quiere editar.",
+        values: keptValues(formData),
+      };
+    }
+    if (!isLiveLease(existing.status)) {
+      const label = (
+        LEASE_STATUS_LABELS[existing.status as LeaseStatus] ?? "finalizado"
+      ).toLowerCase();
+      return {
+        error: `Este contrato esta ${label} y ya no se edita: de el cuelgan cuotas y liquidaciones ya emitidas. Si hay que volver a alquilar la unidad, carga un contrato nuevo.`,
+        values: keptValues(formData),
+      };
+    }
+  }
 
   // --- La unidad existe y es de esta organizacion --------------------------
   const unit = await db.unit.findFirst({
@@ -179,106 +230,123 @@ async function persistLease(
 
   let id = leaseId;
 
-  await db.$transaction(async (tx) => {
-    if (leaseId) {
-      const existing = await tx.lease.findFirst({
-        where: { id: leaseId, orgId },
-        select: { id: true, adjustmentAnchorDate: true },
-      });
-      if (!existing) throw new Error("No existe el contrato que se quiere editar.");
+  try {
+    await db.$transaction(async (tx) => {
+      if (leaseId && existing) {
+        // El ancla NO se toca al editar: si ya se aplicaron ajustes, moverla
+        // recalcularia el proximo aumento desde una fecha equivocada. Solo se
+        // recalcula la proxima fecha de ajuste a partir del ancla vigente.
+        const anchor = existing.adjustmentAnchorDate ?? data.startDate;
 
-      // El ancla NO se toca al editar: si ya se aplicaron ajustes, moverla
-      // recalcularia el proximo aumento desde una fecha equivocada. Solo se
-      // recalcula la proxima fecha de ajuste a partir del ancla vigente.
-      const anchor = existing.adjustmentAnchorDate ?? data.startDate;
+        await tx.lease.update({
+          where: { id: leaseId },
+          data: {
+            ...common,
+            nextAdjustmentDate: nextAdjustmentDate({
+              anchorDate: anchor,
+              endDate: data.endDate,
+              adjustmentMonths: data.adjustmentMonths,
+              indexKind,
+            }),
+          },
+        });
 
-      await tx.lease.update({
-        where: { id: leaseId },
-        data: {
-          ...common,
-          nextAdjustmentDate: nextAdjustmentDate({
-            anchorDate: anchor,
-            endDate: data.endDate,
-            adjustmentMonths: data.adjustmentMonths,
-            indexKind,
-          }),
+        await tx.leaseParty.deleteMany({ where: { leaseId } });
+        await tx.leaseRecurringCharge.deleteMany({ where: { leaseId } });
+
+        // El contrato se mudo de unidad: la anterior queda sin contrato y hay
+        // que devolverla al pool. Si no, se queda OCUPADA para siempre y no
+        // vuelve a aparecer como disponible nunca mas.
+        if (existing.unitId !== data.unitId) {
+          await releaseUnit(tx, existing.unitId, leaseId);
+        }
+      } else {
+        const number = await nextNumber(tx, orgId, "LEASE");
+
+        const created = await tx.lease.create({
+          data: {
+            orgId,
+            number,
+            status: "ACTIVE",
+            currentRentCents: BigInt(rentCents),
+            baseRentCents: BigInt(rentCents),
+            adjustmentAnchorDate: data.startDate,
+            nextAdjustmentDate: nextAdjustmentDate({
+              anchorDate: data.startDate,
+              endDate: data.endDate,
+              adjustmentMonths: data.adjustmentMonths,
+              indexKind,
+            }),
+            ...common,
+          },
+          select: { id: true },
+        });
+        id = created.id;
+      }
+
+      for (const party of parties.rows) {
+        await tx.leaseParty.create({
+          data: {
+            leaseId: id!,
+            contactId: party.contactId,
+            role: party.role,
+            isPrimary: party.isPrimary,
+          },
+        });
+      }
+
+      for (const charge of charges.rows) {
+        await tx.leaseRecurringCharge.create({
+          data: {
+            leaseId: id!,
+            kind: charge.kind,
+            label: charge.label,
+            amountMode: "FIXED",
+            amountCents: BigInt(charge.amountCents),
+            payableTo: charge.payableTo,
+            isActive: true,
+          },
+        });
+      }
+
+      // Los inquilinos quedan marcados como tales, y la unidad pasa a ocupada.
+      await tx.contact.updateMany({
+        where: {
+          id: { in: parties.rows.filter((p) => p.role === "TENANT").map((p) => p.contactId) },
         },
+        data: { isTenant: true },
       });
-
-      await tx.leaseParty.deleteMany({ where: { leaseId } });
-      await tx.leaseRecurringCharge.deleteMany({ where: { leaseId } });
-    } else {
-      const number = await nextNumber(tx, orgId, "LEASE");
-
-      const created = await tx.lease.create({
-        data: {
-          orgId,
-          number,
-          status: "ACTIVE",
-          currentRentCents: BigInt(rentCents),
-          baseRentCents: BigInt(rentCents),
-          adjustmentAnchorDate: data.startDate,
-          nextAdjustmentDate: nextAdjustmentDate({
-            anchorDate: data.startDate,
-            endDate: data.endDate,
-            adjustmentMonths: data.adjustmentMonths,
-            indexKind,
-          }),
-          ...common,
+      await tx.contact.updateMany({
+        where: {
+          id: {
+            in: parties.rows
+              .filter((p) => p.role === "GUARANTOR" || p.role === "COSIGNER")
+              .map((p) => p.contactId),
+          },
         },
-        select: { id: true },
+        data: { isGuarantor: true },
       });
-      id = created.id;
-    }
 
-    for (const party of parties.rows) {
-      await tx.leaseParty.create({
-        data: {
-          leaseId: id!,
-          contactId: party.contactId,
-          role: party.role,
-          isPrimary: party.isPrimary,
-        },
+      // Se llega aca solo con un contrato vivo (el editar de uno finalizado se
+      // rechazo mas arriba), asi que marcar la unidad ocupada es correcto.
+      await tx.unit.update({
+        where: { id: data.unitId },
+        data: { status: "OCCUPIED" },
       });
-    }
-
-    for (const charge of charges.rows) {
-      await tx.leaseRecurringCharge.create({
-        data: {
-          leaseId: id!,
-          kind: charge.kind,
-          label: charge.label,
-          amountMode: "FIXED",
-          amountCents: BigInt(charge.amountCents),
-          payableTo: charge.payableTo,
-          isActive: true,
-        },
-      });
-    }
-
-    // Los inquilinos quedan marcados como tales, y la unidad pasa a ocupada.
-    await tx.contact.updateMany({
-      where: {
-        id: { in: parties.rows.filter((p) => p.role === "TENANT").map((p) => p.contactId) },
-      },
-      data: { isTenant: true },
     });
-    await tx.contact.updateMany({
-      where: {
-        id: {
-          in: parties.rows
-            .filter((p) => p.role === "GUARANTOR" || p.role === "COSIGNER")
-            .map((p) => p.contactId),
-        },
-      },
-      data: { isGuarantor: true },
-    });
-
-    await tx.unit.update({
-      where: { id: data.unitId },
-      data: { status: "OCCUPIED" },
-    });
-  });
+  } catch (error) {
+    // La pantalla ya aviso de la superposicion mas arriba; si el EXCLUDE de la
+    // base igual salto es porque dos operadores guardaron a la vez. Mejor el
+    // mismo mensaje que un error 500.
+    if (isOverlapConstraintError(error)) {
+      return {
+        error: `La unidad ${unit.property.name} ${unit.label} quedo con otro contrato vigente superpuesto mientras guardabas. Recarga la pantalla y revisa las fechas.`,
+        fieldErrors: { unitId: "Unidad con contrato superpuesto." },
+        values: keptValues(formData),
+      };
+    }
+    throw error;
+  }
 
   revalidatePath("/contratos");
   revalidatePath(`/contratos/${id}`);
@@ -350,10 +418,10 @@ export async function terminateLeaseAction(
         notes: reason ? `RESCINDIDO: ${reason}` : undefined,
       },
     });
-    await tx.unit.update({
-      where: { id: lease.unitId },
-      data: { status: "AVAILABLE" },
-    });
+    // La unidad se libera solo si de verdad queda libre: si esta en refaccion
+    // o dada de baja, o si ya hay cargada una renovacion que arranca el mes que
+    // viene, publicarla como disponible seria mentir.
+    await releaseUnit(tx, lease.unitId, lease.id);
   });
 
   revalidatePath("/contratos");

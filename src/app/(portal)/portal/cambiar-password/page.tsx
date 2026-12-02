@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, KeyRound } from "lucide-react";
 import { requireSession } from "@/lib/auth";
 import { Card, CardBody, CardHeader } from "@/components/ui";
 import { ChangePasswordForm } from "./change-password-form";
@@ -31,6 +31,24 @@ export default async function CambiarPasswordPage() {
         <CardBody>
           <ChangePasswordForm />
         </CardBody>
+        {/* Quien entra con documento y PIN no tiene contrasena que cambiar: la
+            puerta de al lado va al PIN. */}
+        <div
+          className="border-t px-5 py-4"
+          style={{ borderColor: "var(--border)" }}
+        >
+          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+            Si entras con tu documento y un PIN, cambialo aca.
+          </p>
+          <Link
+            href="/ingresar/cambiar-pin"
+            className="inline-flex items-center gap-1.5 py-2 text-xs font-medium"
+            style={{ color: "var(--accent-text)" }}
+          >
+            <KeyRound size={13} />
+            Cambiar mi PIN
+          </Link>
+        </div>
       </Card>
     </>
   );

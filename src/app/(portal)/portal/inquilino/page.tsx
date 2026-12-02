@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { FileText, Printer, Wrench } from "lucide-react";
+import { FileText, Printer, Receipt, Wrench } from "lucide-react";
 import { homeFor, requireSession } from "@/lib/auth";
 import { getTenantPortal } from "@/lib/services/portal";
 import { findIntegration } from "@/lib/integrations/registry";
-import { payOnlineAction } from "./actions";
+import { PayForm } from "./pay-form";
 import { RequestForm } from "./request-form";
 import { formatMoney } from "@/lib/money";
 import { formatDate, formatPeriod } from "@/lib/dates";
@@ -24,10 +24,7 @@ import {
   CardHeader,
   EmptyState,
   Money,
-  Table,
-  Td,
-  Th,
-  Tr,
+  PageHeader,
 } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Mi cuenta" };
@@ -42,6 +39,10 @@ export const metadata: Metadata = { title: "Mi cuenta" };
  * que el inquilino ve exactamente el numero que ve la inmobiliaria. Dos
  * calculos distintos del mismo saldo es la forma mas rapida de perder una
  * discusion por escrito.
+ *
+ * Todo el historial se lista como filas apiladas, no como tabla: casi todas las
+ * visitas son desde un telefono de 360px, donde una tabla de cuatro columnas
+ * obliga a un scroll horizontal que nadie descubre.
  */
 export default async function PortalInquilinoPage() {
   const session = await requireSession();
@@ -50,7 +51,12 @@ export default async function PortalInquilinoPage() {
   if (session.role !== "TENANT") {
     redirect(session.role === "LANDLORD" ? "/portal/propietario" : homeFor(session.role));
   }
-  const data = await getTenantPortal(session.orgId, session.contactId!);
+
+  // Las dos consultas son independientes: van juntas.
+  const [data, mercadoPago] = await Promise.all([
+    getTenantPortal(session.orgId, session.contactId!),
+    findIntegration(session.orgId, "MERCADOPAGO"),
+  ]);
   if (!data) notFound();
 
   const money = (c: number) => formatMoney(c);
@@ -58,378 +64,340 @@ export default async function PortalInquilinoPage() {
   // El boton de pago solo existe si la inmobiliaria conecto Mercado Pago: no
   // hay modo simulado para cobrar plata.
   const canPayOnline =
-    activeLease !== undefined &&
-    data.balanceCents > 0 &&
-    (await findIntegration(session.orgId, "MERCADOPAGO")) !== null;
+    activeLease !== undefined && data.balanceCents > 0 && mercadoPago !== null;
+
+  // El numero grande de la tarjeta de arriba. Tres casos, incluido el saldo a
+  // favor: un credito mostrado como "Tu saldo -$12.000" se lee como deuda.
+  const balance =
+    data.balanceCents === 0
+      ? {
+          caps: "Estas al dia",
+          color: "var(--ok)",
+          figure: "Sin deuda",
+          hint: activeLease
+            ? `Tu proxima cuota vence el dia ${activeLease.dueDay} y es de ${money(activeLease.monthlyTotalCents)}.`
+            : null,
+        }
+      : data.balanceCents < 0
+        ? {
+            caps: "Saldo a favor",
+            color: "var(--ok)",
+            figure: money(-data.balanceCents),
+            hint: "Tenes saldo a favor: se descuenta de tu proxima cuota.",
+          }
+        : {
+            caps: "Tu saldo",
+            color: data.overdueCents > 0 ? "var(--danger)" : "var(--text)",
+            figure: money(data.balanceCents),
+            hint: null,
+          };
 
   return (
     <>
-      <div className="mb-6">
-        <h1 className="text-xl font-semibold tracking-tight">
-          Hola {firstName(data.contactName)}
-        </h1>
-        <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>
-          {activeLease
+      <PageHeader
+        title={`Hola ${firstName(data.contactName)}`}
+        subtitle={
+          activeLease
             ? `${activeLease.propertyName} · ${activeLease.unitLabel}`
-            : "Tu cuenta"}
-        </p>
-      </div>
+            : "Tu cuenta"
+        }
+      />
 
-      {/* La respuesta a "cuanto debo", grande y arriba. */}
-      <Card className="mb-6">
-        <CardBody className="text-center">
-          {data.balanceCents === 0 ? (
-            <>
-              <p
-                className="text-xs font-medium tracking-wide uppercase"
-                style={{ color: "var(--ok)" }}
-              >
-                Estas al dia
+      <div className="stagger space-y-6">
+        {/* La respuesta a "cuanto debo", grande y arriba. */}
+        <Card className="lift">
+          <CardBody className="py-8 text-center">
+            <p className="caps" style={{ color: "var(--text-muted)" }}>
+              {balance.caps}
+            </p>
+            <p
+              className="tnum mt-3 font-serif text-5xl leading-none font-normal tracking-tight"
+              style={{ color: balance.color }}
+            >
+              {balance.figure}
+            </p>
+            {data.overdueCents > 0 ? (
+              <p className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm">
+                <Badge tone="danger">Vencido</Badge>
+                <span style={{ color: "var(--text-muted)" }}>
+                  {money(data.overdueCents)} ya pasaron su vencimiento
+                </span>
               </p>
-              <p
-                className="tnum mt-2 text-3xl font-semibold tracking-tight"
-                style={{ color: "var(--ok)" }}
-              >
-                Sin deuda
-              </p>
-              {activeLease ? (
-                <p
-                  className="mt-2 text-sm"
-                  style={{ color: "var(--text-muted)" }}
-                >
-                  Tu proxima cuota vence el dia {activeLease.dueDay} y es de{" "}
-                  {money(activeLease.monthlyTotalCents)}.
-                </p>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <p
-                className="text-xs font-medium tracking-wide uppercase"
-                style={{ color: "var(--text-subtle)" }}
-              >
-                Tu saldo
-              </p>
-              <p
-                className="tnum mt-2 text-4xl font-semibold tracking-tight"
-                style={{
-                  color:
-                    data.overdueCents > 0 ? "var(--danger)" : "var(--text)",
-                }}
-              >
-                {money(data.balanceCents)}
-              </p>
-              {data.overdueCents > 0 ? (
-                <p className="mt-2 text-sm" style={{ color: "var(--danger)" }}>
-                  {money(data.overdueCents)} ya estan vencidos
-                </p>
-              ) : null}
-              {canPayOnline ? (
-                <form action={payOnlineAction} className="mt-4">
-                  <input type="hidden" name="leaseId" value={activeLease.id} />
-                  <button
-                    type="submit"
-                    className="h-11 rounded-lg px-6 text-sm font-semibold text-white"
-                    style={{ background: "#009ee3" }}
-                  >
-                    Pagar {money(data.balanceCents)} con Mercado Pago
-                  </button>
-                </form>
-              ) : null}
-            </>
-          )}
-        </CardBody>
-      </Card>
-
-      {data.openItems.length > 0 ? (
-        <Card className="mb-6">
-          <CardHeader
-            title="Como se compone"
-            subtitle="Cada concepto con su vencimiento"
-          />
-          <Table>
-            <thead>
-              <tr>
-                <Th>Concepto</Th>
-                <Th align="right">Vence</Th>
-                <Th align="right">Importe</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.openItems.map((item, i) => (
-                <Tr key={`${item.invoiceNumber}-${i}`}>
-                  <Td>
-                    <span className="text-[13px]">{item.label}</span>
-                  </Td>
-                  <Td align="right">
-                    <span
-                      className="tnum text-[13px]"
-                      style={{
-                        color: item.isOverdue ? "var(--danger)" : undefined,
-                      }}
-                    >
-                      {formatDate(item.dueDate)}
-                    </span>
-                  </Td>
-                  <Td align="right">
-                    <Money
-                      className="text-[13px] font-medium"
-                      tone={item.isOverdue ? "danger" : undefined}
-                    >
-                      {money(item.balanceCents)}
-                    </Money>
-                  </Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
-          <div
-            className="border-t px-5 py-3 text-xs"
-            style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}
-          >
-            Si ya pagaste algo que figura aca, escribinos: puede ser una
-            transferencia que todavia no se acredito.
-          </div>
-        </Card>
-      ) : null}
-
-      {/* Datos del contrato */}
-      {activeLease ? (
-        <Card className="mb-6">
-          <CardHeader
-            title="Tu contrato"
-            subtitle={`${activeLease.number} · ${activeLease.address}`}
-            action={
-              <Link
-                href={`/estado-de-cuenta/${activeLease.id}`}
-                className="inline-flex items-center gap-1 text-xs font-medium"
-                style={{ color: "var(--accent-text)" }}
-              >
-                <Printer size={12} />
-                Estado de cuenta
-              </Link>
-            }
-          />
-          <CardBody>
-            <dl className="grid gap-4 sm:grid-cols-2">
-              <Item
-                label="Alquiler vigente"
-                value={money(activeLease.currentRentCents)}
-              />
-              <Item
-                label="Total mensual"
-                value={money(activeLease.monthlyTotalCents)}
-              />
-              <Item
-                label="Vigencia"
-                value={`${formatDate(activeLease.startDate)} al ${formatDate(activeLease.endDate)}`}
-              />
-              <Item
-                label="Vence el dia"
-                value={String(activeLease.dueDay)}
-              />
-            </dl>
-
-            {activeLease.charges.length > 0 ? (
-              <div
-                className="mt-4 border-t pt-4"
-                style={{ borderColor: "var(--border)" }}
-              >
-                <p
-                  className="mb-2 text-xs font-medium tracking-wide uppercase"
-                  style={{ color: "var(--text-subtle)" }}
-                >
-                  Ademas del alquiler
-                </p>
-                <ul className="space-y-1.5">
-                  {activeLease.charges.map((c) => (
-                    <li
-                      key={c.label}
-                      className="flex items-baseline justify-between gap-3 text-sm"
-                    >
-                      <span>{c.label}</span>
-                      <Money className="font-medium">
-                        {money(c.amountCents)}
-                      </Money>
-                    </li>
-                  ))}
-                </ul>
-              </div>
             ) : null}
-
-            {activeLease.adjustmentIndex !== "NONE" &&
-            activeLease.nextAdjustmentDate ? (
-              <div className="mt-4">
-                <Alert tone="info">
-                  El alquiler se actualiza por{" "}
-                  {INDEX_KIND_LABELS[
-                    activeLease.adjustmentIndex as IndexKind
-                  ] ?? activeLease.adjustmentIndex}
-                  . El proximo ajuste es el{" "}
-                  {formatDate(activeLease.nextAdjustmentDate)}. El importe
-                  depende del indice publicado a esa fecha.
-                </Alert>
-              </div>
+            {balance.hint ? (
+              <p className="mt-3 text-sm" style={{ color: "var(--text-muted)" }}>
+                {balance.hint}
+              </p>
+            ) : null}
+            {canPayOnline ? (
+              <PayForm
+                leaseId={activeLease.id}
+                label={`Pagar ${money(data.balanceCents)} con Mercado Pago`}
+              />
             ) : null}
           </CardBody>
         </Card>
-      ) : null}
 
-      {/* Recibos */}
-      <Card className="mb-6">
-        <CardHeader title="Tus pagos" subtitle="Podes descargar cada recibo" />
-        {data.payments.length === 0 ? (
-          <EmptyState title="Todavia no hay pagos registrados" />
-        ) : (
-          <Table>
-            <thead>
-              <tr>
-                <Th>Fecha</Th>
-                <Th>Recibo</Th>
-                <Th>Medio</Th>
-                <Th align="right">Importe</Th>
-                <Th />
-              </tr>
-            </thead>
-            <tbody>
+        {data.openItems.length > 0 ? (
+          <Card>
+            <CardHeader
+              title="Como se compone"
+              subtitle="Cada concepto con su vencimiento"
+            />
+            <ul className="divide-y px-5" style={{ borderColor: "var(--border)" }}>
+              {data.openItems.map((item, i) => (
+                <li
+                  // `openItems` no expone id propio: el numero de factura mas la
+                  // posicion es lo unico estable que llega del servicio.
+                  key={`${item.invoiceNumber}-${i}`}
+                  className="flex items-start justify-between gap-3 py-3.5"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm">{item.label}</p>
+                    <p
+                      className="mt-1 flex flex-wrap items-center gap-2 text-xs"
+                      style={{ color: "var(--text-muted)" }}
+                    >
+                      <span className="tnum">
+                        Vence {formatDate(item.dueDate)}
+                      </span>
+                      {item.isOverdue ? (
+                        <Badge tone="danger">Vencido</Badge>
+                      ) : null}
+                    </p>
+                  </div>
+                  <Money
+                    className="shrink-0 text-sm font-medium"
+                    tone={item.isOverdue ? "danger" : undefined}
+                  >
+                    {money(item.balanceCents)}
+                  </Money>
+                </li>
+              ))}
+            </ul>
+            <div
+              className="border-t px-5 py-3 text-xs"
+              style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}
+            >
+              Si ya pagaste algo que figura aca, llamanos al telefono de arriba:
+              puede ser una transferencia que todavia no se acredito.
+            </div>
+          </Card>
+        ) : null}
+
+        {/* Datos del contrato */}
+        {activeLease ? (
+          <Card>
+            <CardHeader
+              title="Tu contrato"
+              subtitle={`${activeLease.number} · ${activeLease.address}`}
+              action={
+                <Link
+                  href={`/estado-de-cuenta/${activeLease.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Se abre en una pestana nueva, lista para imprimir"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium"
+                  style={{ color: "var(--accent-text)" }}
+                >
+                  <Printer size={13} />
+                  Imprimir estado de cuenta
+                </Link>
+              }
+            />
+            <CardBody>
+              <dl className="grid gap-4 sm:grid-cols-2">
+                <Item
+                  label="Alquiler vigente"
+                  value={money(activeLease.currentRentCents)}
+                />
+                <Item
+                  label="Total mensual"
+                  value={money(activeLease.monthlyTotalCents)}
+                />
+                <Item
+                  label="Vigencia"
+                  value={`${formatDate(activeLease.startDate)} al ${formatDate(activeLease.endDate)}`}
+                />
+                <Item label="Vence el dia" value={String(activeLease.dueDay)} />
+              </dl>
+
+              {activeLease.charges.length > 0 ? (
+                <div
+                  className="mt-5 border-t pt-4"
+                  style={{ borderColor: "var(--border)" }}
+                >
+                  <p className="caps mb-2" style={{ color: "var(--text-muted)" }}>
+                    Ademas del alquiler
+                  </p>
+                  <ul className="space-y-1.5">
+                    {activeLease.charges.map((c) => (
+                      <li
+                        key={c.label}
+                        className="flex items-baseline justify-between gap-3 text-sm"
+                      >
+                        <span>{c.label}</span>
+                        <Money className="font-medium">
+                          {money(c.amountCents)}
+                        </Money>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              {activeLease.adjustmentIndex !== "NONE" &&
+              activeLease.nextAdjustmentDate ? (
+                <div className="mt-5">
+                  <Alert tone="info">
+                    El alquiler se actualiza por{" "}
+                    {INDEX_KIND_LABELS[
+                      activeLease.adjustmentIndex as IndexKind
+                    ] ?? activeLease.adjustmentIndex}
+                    . El proximo ajuste es el{" "}
+                    {formatDate(activeLease.nextAdjustmentDate)}. El importe
+                    depende del indice publicado a esa fecha.
+                  </Alert>
+                </div>
+              ) : null}
+            </CardBody>
+          </Card>
+        ) : null}
+
+        {/* Recibos. Sin importes en verde: el color es estado, no decoracion. */}
+        <Card>
+          <CardHeader title="Tus pagos" subtitle="Podes descargar cada recibo" />
+          {data.payments.length === 0 ? (
+            <EmptyState
+              title="Todavia no hay pagos registrados"
+              description="Cuando registremos un pago tuyo, el recibo para imprimir te queda disponible aca."
+              icon={<Receipt size={26} />}
+            />
+          ) : (
+            <ul className="divide-y px-5" style={{ borderColor: "var(--border)" }}>
               {data.payments.map((p) => (
-                <Tr key={p.id}>
-                  <Td>
-                    <span className="tnum text-[13px]">
-                      {formatDate(p.paymentDate)}
-                    </span>
-                  </Td>
-                  <Td>
-                    <span className="tnum text-xs" style={{ color: "var(--text-muted)" }}>
-                      {p.receiptNumber ?? "—"}
-                    </span>
-                  </Td>
-                  <Td>
-                    <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-                      {PAYMENT_METHOD_LABELS[p.method as PaymentMethod] ?? p.method}
-                    </span>
-                  </Td>
-                  <Td align="right">
-                    <Money className="text-[13px] font-medium" tone="ok">
+                <li
+                  key={p.id}
+                  className="flex items-start justify-between gap-3 py-3.5"
+                >
+                  <div className="min-w-0">
+                    <p className="tnum text-sm">{formatDate(p.paymentDate)}</p>
+                    <p
+                      className="tnum mt-1 text-xs"
+                      style={{ color: "var(--text-muted)" }}
+                    >
+                      {PAYMENT_METHOD_LABELS[p.method as PaymentMethod] ??
+                        p.method}
+                      {p.receiptNumber ? ` · Recibo ${p.receiptNumber}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <Money className="text-sm font-medium">
                       {money(p.amountCents)}
                     </Money>
-                  </Td>
-                  <Td align="right">
                     <Link
                       href={`/recibos/${p.id}`}
-                      className="inline-flex items-center gap-1 text-xs font-medium"
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Se abre en una pestana nueva, lista para imprimir"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium"
                       style={{ color: "var(--accent-text)" }}
                     >
-                      <Printer size={12} />
-                      Ver
+                      <Printer size={13} />
+                      Ver recibo
                     </Link>
-                  </Td>
-                </Tr>
+                  </div>
+                </li>
               ))}
-            </tbody>
-          </Table>
-        )}
-      </Card>
+            </ul>
+          )}
+        </Card>
 
-      {/* Cuotas */}
-      <Card className="mb-6">
-        <CardHeader title="Tus cuotas" subtitle="Historial de facturacion" />
-        {data.invoices.length === 0 ? (
-          <EmptyState title="Sin cuotas emitidas" icon={<FileText size={26} />} />
-        ) : (
-          <Table>
-            <thead>
-              <tr>
-                <Th>Periodo</Th>
-                <Th align="right">Vence</Th>
-                <Th align="right">Total</Th>
-                <Th align="right">Pagado</Th>
-                <Th>Estado</Th>
-              </tr>
-            </thead>
-            <tbody>
+        {/* Cuotas */}
+        <Card>
+          <CardHeader title="Tus cuotas" subtitle="Historial de facturacion" />
+          {data.invoices.length === 0 ? (
+            <EmptyState
+              title="Sin cuotas emitidas"
+              description="Cada mes vas a ver aca la cuota del periodo, con su vencimiento y lo que lleva pagado."
+              icon={<FileText size={26} />}
+            />
+          ) : (
+            <ul className="divide-y px-5" style={{ borderColor: "var(--border)" }}>
               {data.invoices.map((inv) => {
                 const d = invoiceDisplay(inv.status);
                 return (
-                  <Tr key={inv.id}>
-                    <Td>
-                      <span className="text-[13px]">
+                  <li
+                    key={inv.id}
+                    className="flex items-start justify-between gap-3 py-3.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm">
                         {formatPeriod({
                           year: inv.periodYear,
                           month: inv.periodMonth,
                         })}
-                      </span>
-                    </Td>
-                    <Td align="right">
-                      <span className="tnum text-[13px]">
-                        {formatDate(inv.dueDate)}
-                      </span>
-                    </Td>
-                    <Td align="right">
-                      <Money className="text-[13px]">{money(inv.totalCents)}</Money>
-                    </Td>
-                    <Td align="right">
-                      <Money className="text-[13px]">{money(inv.paidCents)}</Money>
-                    </Td>
-                    <Td>
+                      </p>
+                      <p
+                        className="tnum mt-1 text-xs"
+                        style={{ color: "var(--text-muted)" }}
+                      >
+                        Vence {formatDate(inv.dueDate)} · Pagado{" "}
+                        {money(inv.paidCents)}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1.5">
+                      <Money className="text-sm font-medium">
+                        {money(inv.totalCents)}
+                      </Money>
                       <Badge tone={d.tone}>{d.label}</Badge>
-                    </Td>
-                  </Tr>
+                    </div>
+                  </li>
                 );
               })}
-            </tbody>
-          </Table>
-        )}
-      </Card>
+            </ul>
+          )}
+        </Card>
 
-      {/* Reclamos */}
-      <Card>
-        <CardHeader
-          title="Reclamos"
-          subtitle="Lo que reportaste y en que quedo"
-        />
-        {data.requests.length === 0 ? (
-          <EmptyState
-            title="Sin reclamos"
-            description="Si se rompe algo, reportalo aca abajo o por WhatsApp."
-            icon={<Wrench size={26} />}
+        {/* Reclamos */}
+        <Card>
+          <CardHeader
+            title="Reclamos"
+            subtitle="Lo que reportaste y en que quedo"
           />
-        ) : (
-          <Table>
-            <thead>
-              <tr>
-                <Th>Reclamo</Th>
-                <Th align="right">Abierto</Th>
-                <Th>Estado</Th>
-              </tr>
-            </thead>
-            <tbody>
+          {data.requests.length === 0 ? (
+            <EmptyState
+              title="Sin reclamos"
+              description="Si se rompe algo, reportalo aca abajo o por WhatsApp."
+              icon={<Wrench size={26} />}
+            />
+          ) : (
+            <ul className="divide-y px-5" style={{ borderColor: "var(--border)" }}>
               {data.requests.map((r) => {
                 const d = maintenanceDisplay(r.status);
                 return (
-                  <Tr key={r.id}>
-                    <Td>
-                      <p className="text-[13px]">{r.title}</p>
-                      <p className="tnum text-xs" style={{ color: "var(--text-subtle)" }}>
-                        {r.number}
+                  <li
+                    key={r.id}
+                    className="flex items-start justify-between gap-3 py-3.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm">{r.title}</p>
+                      <p
+                        className="tnum mt-1 text-xs"
+                        style={{ color: "var(--text-muted)" }}
+                      >
+                        {r.number} · {formatDate(r.openedAt)}
                       </p>
-                    </Td>
-                    <Td align="right">
-                      <span className="tnum text-[13px]">
-                        {formatDate(r.openedAt)}
-                      </span>
-                    </Td>
-                    <Td>
-                      <Badge tone={d.tone}>{d.label}</Badge>
-                    </Td>
-                  </Tr>
+                    </div>
+                    <Badge tone={d.tone}>{d.label}</Badge>
+                  </li>
                 );
               })}
-            </tbody>
-          </Table>
-        )}
-        {activeLease ? <RequestForm leaseId={activeLease.id} /> : null}
-      </Card>
+            </ul>
+          )}
+          {activeLease ? <RequestForm leaseId={activeLease.id} /> : null}
+        </Card>
+      </div>
     </>
   );
 }
@@ -437,7 +405,7 @@ export default async function PortalInquilinoPage() {
 function Item({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-xs" style={{ color: "var(--text-subtle)" }}>
+      <dt className="text-xs" style={{ color: "var(--text-muted)" }}>
         {label}
       </dt>
       <dd className="tnum mt-0.5 text-sm font-medium">{value}</dd>

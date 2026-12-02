@@ -4,6 +4,7 @@ import { refreshOverdueInvoices } from "@/lib/services/billing";
 import { importBcraSeries } from "@/lib/services/index-import";
 import { findPendingAdjustments } from "@/lib/services/index-engine";
 import { runAutomation } from "@/lib/services/automation";
+import { classifyLeaseEndings, releaseUnit } from "@/lib/services/leases";
 import { dispatchPending, getQueueStats } from "@/lib/services/dispatcher";
 import { formatMoney } from "@/lib/money";
 import { addMonths, formatDate, today } from "@/lib/dates";
@@ -18,13 +19,17 @@ import { addMonths, formatDate, today } from "@/lib/dates";
  * Hace, en este orden:
  *
  *   1. Actualiza las series de indices desde el BCRA.
- *   2. Recalcula punitorios y marca como vencidas las cuotas que pasaron su
+ *   2. Cierra los contratos que llegaron a su fecha de fin y marca los que
+ *      estan por vencer. Es el unico lugar que escribe ENDED y ENDING: sin
+ *      esto un contrato vencido se queda ACTIVE para siempre y la unidad nunca
+ *      vuelve a la lista de disponibles.
+ *   3. Recalcula punitorios y marca como vencidas las cuotas que pasaron su
  *      fecha. El estado esta denormalizado en la cuota para que los listados no
  *      tengan que calcularlo en cada consulta; este proceso es lo que lo
  *      mantiene sincronizado con el calendario.
- *   3. Informa que ajustes quedaron pendientes.
- *   4. Evalua las reglas de automatizacion y encola avisos.
- *   5. Despacha la cola de mensajes.
+ *   4. Informa que ajustes quedaron pendientes.
+ *   5. Evalua las reglas de automatizacion y encola avisos.
+ *   6. Despacha la cola de mensajes.
  *
  * Deliberadamente NO aplica los ajustes sola: subir un alquiler es una decision
  * que la inmobiliaria confirma. El proceso avisa, la persona decide.
@@ -70,6 +75,45 @@ export async function runDaily(
   });
 
   const orgs = await db.organization.findMany({ select: { id: true, name: true } });
+
+  await step("Cerrando contratos vencidos y marcando los que vencen...", async () => {
+    for (const org of orgs) {
+      const leases = await db.lease.findMany({
+        where: { orgId: org.id, status: { in: ["ACTIVE", "ENDING"] } },
+        select: { id: true, number: true, status: true, endDate: true, unitId: true },
+      });
+
+      const { toEnd, toEnding } = classifyLeaseEndings(leases, now);
+      let freed = 0;
+      const detail: string[] = [];
+
+      for (const lease of leases.filter((l) => toEnd.includes(l.id))) {
+        // Cerrar el contrato y liberar la unidad es un solo hecho: igual que
+        // en una rescision, no puede quedar ENDED con la unidad ocupada.
+        await db.$transaction(async (tx) => {
+          await tx.lease.update({
+            where: { id: lease.id },
+            data: { status: "ENDED", nextAdjustmentDate: null },
+          });
+          if (await releaseUnit(tx, lease.unitId, lease.id)) freed++;
+        });
+        detail.push(`    ${lease.number}: vencio el ${formatDate(lease.endDate)}, finalizado`);
+      }
+
+      if (toEnding.length > 0) {
+        await db.lease.updateMany({
+          where: { id: { in: toEnding } },
+          data: { status: "ENDING" },
+        });
+      }
+
+      out(
+        `  ${org.name}: ${toEnd.length} finalizados (${freed} unidades liberadas), ` +
+          `${toEnding.length} pasaron a por vencer`,
+      );
+      for (const line of detail) out(line);
+    }
+  });
 
   await step("Recalculando mora y punitorios...", async () => {
     for (const org of orgs) {

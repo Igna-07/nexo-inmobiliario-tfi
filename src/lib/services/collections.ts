@@ -1,4 +1,4 @@
-import { db } from "@/lib/db";
+import { db, lockFor } from "@/lib/db";
 import { formatDate, startOfDayUTC, today } from "@/lib/dates";
 import { type Cents, allocate, atLeastZero, formatMoney, sumBy } from "@/lib/money";
 import {
@@ -28,6 +28,13 @@ import { emitEvent } from "@/lib/services/automation";
 
 // --- Deuda de un contrato --------------------------------------------------
 
+/**
+ * Cliente de base: el global o el de una transaccion en curso. Leer la deuda
+ * DENTRO de la transaccion que la imputa es lo que evita que dos cobros
+ * simultaneos planifiquen contra la misma foto de la deuda.
+ */
+type Executor = typeof db | Parameters<Parameters<typeof db.$transaction>[0]>[0];
+
 export interface OpenItem {
   invoiceId: string;
   invoiceNumber: string;
@@ -50,8 +57,11 @@ export interface OpenItem {
  * cancelar: primero la cuota mas vieja, y dentro de ella por prioridad de
  * concepto.
  */
-export async function getOpenItems(leaseId: string): Promise<OpenItem[]> {
-  const invoices = await db.invoice.findMany({
+export async function getOpenItems(
+  leaseId: string,
+  tx: Executor = db,
+): Promise<OpenItem[]> {
+  const invoices = await tx.invoice.findMany({
     where: {
       leaseId,
       status: { in: ["ISSUED", "PARTIAL", "OVERDUE"] },
@@ -200,6 +210,90 @@ export interface RegisterPaymentResult {
   invoicesSettled: string[];
 }
 
+interface PlannedAllocation {
+  invoiceId: string;
+  invoiceItemId: string | null;
+  amountCents: Cents;
+  payableTo: PayableTo;
+  label: string;
+  invoiceNumber: string;
+}
+
+/**
+ * Decide contra que renglones se imputa el cobro. Logica pura: recibe la deuda
+ * ya leida y no toca la base, porque se la llama DENTRO de la transaccion, con
+ * la deuda releida despues de tomar el lock del contrato.
+ */
+function planAllocations(
+  openItems: OpenItem[],
+  amountCents: Cents,
+  manualAllocations: RegisterPaymentInput["manualAllocations"],
+): { planned: PlannedAllocation[]; leftover: Cents } {
+  if (manualAllocations && manualAllocations.length > 0) {
+    const byKey = new Map(
+      openItems.map((i) => [`${i.invoiceId}|${i.invoiceItemId ?? "PUNITIVE"}`, i]),
+    );
+
+    const planned: PlannedAllocation[] = [];
+    for (const manual of manualAllocations) {
+      if (manual.amountCents <= 0) continue;
+      const key = `${manual.invoiceId}|${manual.invoiceItemId ?? "PUNITIVE"}`;
+      const target = byKey.get(key);
+      if (!target) {
+        throw new Error(
+          "Se intento imputar a un renglon que no esta pendiente de cobro.",
+        );
+      }
+      if (manual.amountCents > target.balanceCents) {
+        throw new Error(
+          `No se puede imputar ${manual.amountCents} a "${target.label}": el saldo es ${target.balanceCents}.`,
+        );
+      }
+      planned.push({
+        invoiceId: target.invoiceId,
+        invoiceItemId: target.invoiceItemId,
+        amountCents: manual.amountCents,
+        payableTo: target.payableTo,
+        label: target.label,
+        invoiceNumber: target.invoiceNumber,
+      });
+    }
+
+    const allocated = sumBy(planned, (p) => p.amountCents);
+    if (allocated > amountCents) {
+      throw new Error("La imputacion manual supera el importe del cobro.");
+    }
+    return { planned, leftover: amountCents - allocated };
+  }
+
+  // Imputacion automatica: por antiguedad de cuota, y dentro de cada cuota
+  // por prioridad de concepto. `allocate` respeta ese orden.
+  const debts = openItems.map((item, index) => ({
+    id: String(index),
+    amount: item.balanceCents,
+    // El indice preserva el orden de getOpenItems (cuota mas vieja primero)
+    // y la prioridad desempata dentro de la misma cuota.
+    priority: index,
+  }));
+
+  const result = allocate(amountCents, debts);
+
+  return {
+    leftover: result.leftover,
+    planned: result.allocations.map((a) => {
+      const item = openItems[Number(a.id)]!;
+      return {
+        invoiceId: item.invoiceId,
+        invoiceItemId: item.invoiceItemId,
+        amountCents: a.amount,
+        payableTo: item.payableTo,
+        label: item.label,
+        invoiceNumber: item.invoiceNumber,
+      };
+    }),
+  };
+}
+
 /**
  * Registra un cobro, lo imputa y emite el recibo, todo en una transaccion.
  *
@@ -207,6 +301,13 @@ export interface RegisterPaymentResult {
  * como pago a cuenta sin forma de aplicarlo a cuotas futuras (deuda D30). Un
  * pago que ya entro por Mercado Pago (`externalId`) se registra igual y el
  * sobrante queda a cuenta, porque la plata esta.
+ *
+ * La deuda se lee DENTRO de la transaccion y despues de tomar el lock del
+ * contrato. Antes se leia afuera: el webhook de Mercado Pago y el operador
+ * cargando el mismo cobro a mano planificaban contra la misma foto, los dos
+ * imputaban, y la cuota terminaba con el doble de `paidCents` y la parte del
+ * propietario rendida dos veces (cada imputacion lleva su propio
+ * `SettledShare`, asi que el sello anti-doble-liquidacion no se disparaba).
  */
 export async function registerPayment(
   input: RegisterPaymentInput,
@@ -233,88 +334,26 @@ export async function registerPayment(
   });
   if (!lease) throw new Error("No existe el contrato indicado.");
 
-  const openItems = await getOpenItems(leaseId);
+  const { payment, planned, leftover, touchedInvoiceIds } = await db.$transaction(async (tx) => {
+    // Primero el lock del contrato: el segundo cobro simultaneo espera aca y
+    // recien despues lee la deuda, asi ve lo que el primero ya imputo.
+    await lockFor(tx, `lease:${leaseId}`);
 
-  // --- Se decide la imputacion ---------------------------------------------
-  let planned: { invoiceId: string; invoiceItemId: string | null; amountCents: Cents; payableTo: PayableTo; label: string; invoiceNumber: string }[];
-  let leftover: Cents;
-
-  if (input.manualAllocations && input.manualAllocations.length > 0) {
-    const byKey = new Map(
-      openItems.map((i) => [`${i.invoiceId}|${i.invoiceItemId ?? "PUNITIVE"}`, i]),
+    const openItems = await getOpenItems(leaseId, tx);
+    const { planned, leftover } = planAllocations(
+      openItems,
+      amountCents,
+      input.manualAllocations,
     );
 
-    planned = [];
-    for (const manual of input.manualAllocations) {
-      if (manual.amountCents <= 0) continue;
-      const key = `${manual.invoiceId}|${manual.invoiceItemId ?? "PUNITIVE"}`;
-      const target = byKey.get(key);
-      if (!target) {
-        throw new Error(
-          "Se intento imputar a un renglon que no esta pendiente de cobro.",
-        );
-      }
-      if (manual.amountCents > target.balanceCents) {
-        throw new Error(
-          `No se puede imputar ${manual.amountCents} a "${target.label}": el saldo es ${target.balanceCents}.`,
-        );
-      }
-      planned.push({
-        invoiceId: target.invoiceId,
-        invoiceItemId: target.invoiceItemId,
-        amountCents: manual.amountCents,
-        payableTo: target.payableTo,
-        label: target.label,
-        invoiceNumber: target.invoiceNumber,
-      });
-    }
-
-    const allocated = sumBy(planned, (p) => p.amountCents);
-    if (allocated > amountCents) {
+    if (leftover > 0 && !input.externalId) {
       throw new Error(
-        "La imputacion manual supera el importe del cobro.",
+        `El cobro supera lo adeudado en ${formatMoney(leftover)}. Registra solo lo que se debe.`,
       );
     }
-    leftover = amountCents - allocated;
-  } else {
-    // Imputacion automatica: por antiguedad de cuota, y dentro de cada cuota
-    // por prioridad de concepto. `allocate` respeta ese orden.
-    const debts = openItems.map((item, index) => ({
-      id: String(index),
-      amount: item.balanceCents,
-      // El indice preserva el orden de getOpenItems (cuota mas vieja primero)
-      // y la prioridad desempata dentro de la misma cuota.
-      priority: index,
-    }));
 
-    const result = allocate(amountCents, debts);
-    leftover = result.leftover;
+    const touchedInvoiceIds = [...new Set(planned.map((p) => p.invoiceId))];
 
-    planned = result.allocations.map((a) => {
-      const item = openItems[Number(a.id)]!;
-      return {
-        invoiceId: item.invoiceId,
-        invoiceItemId: item.invoiceItemId,
-        amountCents: a.amount,
-        payableTo: item.payableTo,
-        label: item.label,
-        invoiceNumber: item.invoiceNumber,
-      };
-    });
-  }
-
-  if (leftover > 0 && !input.externalId) {
-    throw new Error(
-      `El cobro supera lo adeudado en ${formatMoney(leftover)}. Registra solo lo que se debe.`,
-    );
-  }
-
-  const allocatedCents = sumBy(planned, (p) => p.amountCents);
-
-  // --- Se persiste ---------------------------------------------------------
-  const touchedInvoiceIds = [...new Set(planned.map((p) => p.invoiceId))];
-
-  const payment = await db.$transaction(async (tx) => {
     const receiptNumber = await nextNumber(tx, orgId, "RECEIPT");
 
     const created = await tx.payment.create({
@@ -409,8 +448,10 @@ export async function registerPayment(
       unallocatedCents: leftover,
     });
 
-    return created;
+    return { payment: created, planned, leftover, touchedInvoiceIds };
   });
+
+  const allocatedCents = sumBy(planned, (p) => p.amountCents);
 
   // Aviso de "recibimos tu pago" (regla PAYMENT_RECEIVED). Va despues de la
   // transaccion y no lanza: un aviso que falla no puede deshacer un cobro.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Alert, Button, Field, Input, Select } from "@/components/ui";
 import { USER_ROLE_LABELS, type UserRole } from "@/lib/domain/enums";
@@ -9,6 +9,7 @@ import {
   resetMemberPasswordAction,
   setMemberActiveAction,
   setMemberRoleAction,
+  updateMemberProfileAction,
   type MemberActionState,
   type RowActionState,
 } from "./actions";
@@ -166,6 +167,79 @@ function ToggleButton({ isActive }: { isActive: boolean }) {
   return (
     <Button type="submit" variant={isActive ? "danger" : "secondary"} size="sm" disabled={pending}>
       {pending ? "..." : isActive ? "Desactivar" : "Reactivar"}
+    </Button>
+  );
+}
+
+/**
+ * Correccion del nombre y del email de un miembro.
+ *
+ * Arranca cerrado: es un dato que se toca una vez, no una accion de todos los
+ * dias. El aviso de que cambiar el email cierra las sesiones va a la vista
+ * ANTES de guardar, no despues.
+ */
+export function MemberProfileEdit({
+  userId,
+  fullName,
+  email,
+}: {
+  userId: string;
+  fullName: string;
+  email: string;
+}) {
+  const [state, formAction] = useActionState<RowActionState, FormData>(
+    updateMemberProfileAction,
+    {},
+  );
+  const [open, setOpen] = useState(false);
+
+  if (!open) {
+    return (
+      <>
+        <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+          Editar datos
+        </Button>
+        {state.ok && state.message ? (
+          <p className="mt-1 max-w-48 text-[11px]" style={{ color: "var(--ok)" }}>
+            {state.message}
+          </p>
+        ) : null}
+      </>
+    );
+  }
+
+  return (
+    <form action={formAction} className="w-56 space-y-2">
+      <input type="hidden" name="userId" value={userId} />
+
+      {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
+      {state.ok && state.message ? <Alert tone="ok">{state.message}</Alert> : null}
+
+      <Field label="Nombre y apellido">
+        <Input name="fullName" defaultValue={fullName} required />
+      </Field>
+      <Field
+        label="Email"
+        hint="Si lo cambias, se cierran sus sesiones y entra con el nuevo"
+      >
+        <Input type="email" name="email" defaultValue={email} required />
+      </Field>
+
+      <div className="flex gap-1.5">
+        <SaveProfileButton />
+        <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
+          Cancelar
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function SaveProfileButton() {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" size="sm" disabled={pending}>
+      {pending ? "Guardando..." : "Guardar"}
     </Button>
   );
 }

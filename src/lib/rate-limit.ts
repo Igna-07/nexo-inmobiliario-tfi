@@ -35,19 +35,22 @@ export async function hit(
 }
 
 /**
- * IP del cliente. Detras del balanceador de la plataforma (DigitalOcean) la
- * primera IP de X-Forwarded-For es la del cliente.
+ * IP del cliente, tomada del ULTIMO salto de X-Forwarded-For.
  *
- * ponytail: si el servidor quedara expuesto sin proxy, ese encabezado lo puede
- * inventar el cliente; los limites por email y por organizacion no dependen
- * de el.
+ * El encabezado es una lista "cliente, proxy1, proxy2" y el cliente puede
+ * mandar la suya ya cargada: si se tomara la primera, bastaria con enviar
+ * "X-Forwarded-For: <al azar>" en cada pedido para estrenar un cupo limpio y
+ * el limite por IP no frenaria nada. La ultima entrada la agrega nuestro
+ * proxy, asi que es la unica que el cliente no controla.
+ *
+ * ponytail: asume un solo proxy delante (es el caso de DigitalOcean App
+ * Platform, ver docs/DEPLOY.md). Con una cadena mas larga hay que saltear
+ * tantos saltos de confianza como haya.
  */
 export function clientIp(headers: Headers): string {
-  return (
-    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    headers.get("x-real-ip") ||
-    "desconocida"
-  );
+  const forwarded = headers.get("x-forwarded-for")?.split(",") ?? [];
+  const lastHop = forwarded[forwarded.length - 1]?.trim();
+  return lastHop || headers.get("x-real-ip") || "desconocida";
 }
 
 /** "Proba de nuevo en 12 minutos." */

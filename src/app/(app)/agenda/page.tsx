@@ -8,18 +8,23 @@ import { calendarToken } from "@/lib/services/calendar";
 import {
   formatArgDateTime,
   listAgenda,
+  listDoneAgenda,
   listOpenLeadsForAgenda,
   listOpenListingsForAgenda,
   listStaffUsers,
+  toArgDateTimeLocal,
+  type AgendaBuckets,
   type AgendaItem,
 } from "@/lib/services/agenda";
 import { ACTIVITY_KIND_LABELS, type ActivityKind } from "@/lib/domain/enums";
 import { Badge, Card, CardBody, CardHeader, EmptyState, PageHeader, cn } from "@/components/ui";
 import { QuickAddForm } from "./quick-add-form";
-import { MarkDoneButton } from "./mark-done-button";
+import { ItemActions } from "./item-actions";
 import { ResponsibleFilter } from "./responsible-filter";
 
 export const metadata: Metadata = { title: "Agenda" };
+
+const EMPTY_BUCKETS: AgendaBuckets = { overdue: [], today: [], next7: [], later: [] };
 
 export default async function AgendaPage({ searchParams }: PageProps<"/agenda">) {
   const session = await requireStaff();
@@ -28,9 +33,13 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
   const kind = typeof params.tipo === "string" ? params.tipo : "todos";
   const mine = params.mias === "1";
   const userId = mine ? session.userId : typeof params.responsable === "string" ? params.responsable : "todos";
+  // "Hechas" es la unica forma de volver atras una actividad cerrada por error:
+  // la lista normal solo muestra pendientes.
+  const done = params.estado === "hechas";
 
-  const [buckets, users, leads, listings, me] = await Promise.all([
-    listAgenda(session.orgId, { kind, userId }),
+  const [buckets, doneItems, users, leads, listings, me] = await Promise.all([
+    done ? EMPTY_BUCKETS : listAgenda(session.orgId, { kind, userId }),
+    done ? listDoneAgenda(session.orgId, { kind, userId }) : [],
     listStaffUsers(session.orgId),
     listOpenLeadsForAgenda(session.orgId),
     listOpenListingsForAgenda(session.orgId),
@@ -46,6 +55,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
   const query = (extra: Record<string, string>) => {
     const p = new URLSearchParams();
     if (kind !== "todos") p.set("tipo", kind);
+    if (done) p.set("estado", "hechas");
     if (mine) p.set("mias", "1");
     else if (userId !== "todos") p.set("responsable", userId);
     for (const [k, v] of Object.entries(extra)) {
@@ -88,9 +98,39 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
             baseHref={query({ responsable: "" }).replace(/&?responsable=[^&]*/, "")}
           />
         ) : null}
+
+        <span className="mx-1 w-px self-stretch" style={{ background: "var(--border)" }} />
+
+        <FilterLink active={!done} href={query({ estado: "" })}>
+          Pendientes
+        </FilterLink>
+        <FilterLink active={done} href={query({ estado: "hechas" })}>
+          Hechas
+        </FilterLink>
       </div>
 
-      {total === 0 ? (
+      {done ? (
+        doneItems.length === 0 ? (
+          <Card>
+            <EmptyState
+              title="Todavia no hay actividades hechas con ese filtro"
+              icon={<CalendarDays size={28} />}
+            />
+          </Card>
+        ) : (
+          <Card>
+            <CardHeader
+              title="Hechas"
+              subtitle="Las ultimas 100. Deshace o corregi la que se cerro por error"
+            />
+            <CardBody className="space-y-3">
+              {doneItems.map((item) => (
+                <ItemRow key={item.id} item={item} users={users} tone="neutral" done />
+              ))}
+            </CardBody>
+          </Card>
+        )
+      ) : total === 0 ? (
         <Card>
           <EmptyState
             title="No hay actividades pendientes con ese filtro"
@@ -100,10 +140,10 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
         </Card>
       ) : (
         <div className="space-y-6">
-          <Bucket title="Vencidas" items={buckets.overdue} tone="danger" />
-          <Bucket title="Hoy" items={buckets.today} tone="warn" />
-          <Bucket title="Proximos 7 dias" items={buckets.next7} tone="info" />
-          <Bucket title="Mas adelante" items={buckets.later} tone="neutral" />
+          <Bucket title="Vencidas" items={buckets.overdue} tone="danger" users={users} />
+          <Bucket title="Hoy" items={buckets.today} tone="warn" users={users} />
+          <Bucket title="Proximos 7 dias" items={buckets.next7} tone="info" users={users} />
+          <Bucket title="Mas adelante" items={buckets.later} tone="neutral" users={users} />
         </div>
       )}
 
@@ -157,73 +197,120 @@ function FilterLink({
   );
 }
 
+type BucketTone = "danger" | "warn" | "info" | "neutral";
+
+const TONE_COLOR: Record<BucketTone, string> = {
+  danger: "var(--danger)",
+  warn: "var(--warn)",
+  info: "var(--info)",
+  neutral: "var(--text-muted)",
+};
+
 function Bucket({
   title,
   items,
   tone,
+  users,
 }: {
   title: string;
   items: AgendaItem[];
-  tone: "danger" | "warn" | "info" | "neutral";
+  tone: BucketTone;
+  users: { id: string; fullName: string }[];
 }) {
   if (items.length === 0) return null;
-
-  const toneColor = {
-    danger: "var(--danger)",
-    warn: "var(--warn)",
-    info: "var(--info)",
-    neutral: "var(--text-muted)",
-  }[tone];
 
   return (
     <Card>
       <CardHeader
-        title={<span style={{ color: toneColor }}>{title}</span>}
+        title={<span style={{ color: TONE_COLOR[tone] }}>{title}</span>}
         subtitle={`${items.length} ${items.length === 1 ? "actividad" : "actividades"}`}
       />
       <CardBody className="space-y-3">
         {items.map((item) => (
-          <div
-            key={item.id}
-            className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 last:border-0 last:pb-0"
-            style={{ borderColor: "var(--border)" }}
-          >
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge tone="neutral">{ACTIVITY_KIND_LABELS[item.kind]}</Badge>
-                <span className="tnum text-xs" style={{ color: toneColor }}>
-                  {formatArgDateTime(item.dueAt)}
-                </span>
-                {item.userName ? (
-                  <span className="text-xs" style={{ color: "var(--text-subtle)" }}>
-                    · {item.userName}
-                  </span>
-                ) : null}
-              </div>
-              <p className="mt-1 text-sm font-medium">{item.subject}</p>
-              <div className="mt-0.5 flex flex-wrap gap-3 text-xs" style={{ color: "var(--text-muted)" }}>
-                {item.leadId ? (
-                  <Link href={`/prospectos/${item.leadId}`} className="hover:underline">
-                    Prospecto: {item.leadName}
-                  </Link>
-                ) : null}
-                {item.contactId ? (
-                  <Link href={`/contactos/${item.contactId}`} className="hover:underline">
-                    Contacto: {item.contactName}
-                  </Link>
-                ) : null}
-                {item.listingId ? (
-                  <Link href={`/publicaciones/${item.listingId}`} className="hover:underline">
-                    Publicacion: {item.listingLabel}
-                  </Link>
-                ) : null}
-              </div>
-            </div>
-
-            <MarkDoneButton activityId={item.id} />
-          </div>
+          <ItemRow key={item.id} item={item} users={users} tone={tone} />
         ))}
       </CardBody>
     </Card>
+  );
+}
+
+/**
+ * Una actividad de la lista con sus acciones. El valor del campo fecha y hora
+ * se arma aca (en el servidor) para que el formulario de edicion no tenga que
+ * mirar el reloj del navegador.
+ */
+function ItemRow({
+  item,
+  users,
+  tone,
+  done = false,
+}: {
+  item: AgendaItem;
+  users: { id: string; fullName: string }[];
+  tone: BucketTone;
+  done?: boolean;
+}) {
+  return (
+    <div
+      className="flex flex-wrap items-start justify-between gap-3 border-b pb-3 last:border-0 last:pb-0"
+      style={{ borderColor: "var(--border)" }}
+    >
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="neutral">{ACTIVITY_KIND_LABELS[item.kind]}</Badge>
+          <span className="tnum text-xs" style={{ color: TONE_COLOR[tone] }}>
+            {formatArgDateTime(item.dueAt)}
+          </span>
+          {item.userName ? (
+            <span className="text-xs" style={{ color: "var(--text-subtle)" }}>
+              · {item.userName}
+            </span>
+          ) : null}
+        </div>
+        <p className="mt-1 text-sm font-medium">{item.subject}</p>
+        {item.body ? (
+          <p className="mt-0.5 text-xs whitespace-pre-wrap" style={{ color: "var(--text-muted)" }}>
+            {item.body}
+          </p>
+        ) : null}
+        <div className="mt-0.5 flex flex-wrap gap-3 text-xs" style={{ color: "var(--text-muted)" }}>
+          {item.leadId ? (
+            <Link href={`/prospectos/${item.leadId}`} className="hover:underline">
+              Prospecto: {item.leadName}
+            </Link>
+          ) : null}
+          {item.contactId ? (
+            <Link href={`/contactos/${item.contactId}`} className="hover:underline">
+              Contacto: {item.contactName}
+            </Link>
+          ) : null}
+          {item.listingId ? (
+            <Link href={`/publicaciones/${item.listingId}`} className="hover:underline">
+              Publicacion: {item.listingLabel}
+            </Link>
+          ) : null}
+        </div>
+      </div>
+
+      <ItemActions
+        item={{
+          id: item.id,
+          kind: item.kind,
+          subject: item.subject,
+          body: item.body,
+          dueAtLocal: toArgDateTimeLocal(item.dueAt),
+          userId: item.userId,
+        }}
+        users={
+          // El responsable actual puede estar desactivado y no estar en la
+          // lista: sin el, el select mostraria a otro y guardar le pasaria la
+          // actividad sin que nadie lo pida.
+          item.userId && !users.some((u) => u.id === item.userId)
+            ? [{ id: item.userId, fullName: item.userName ?? "Responsable actual" }, ...users]
+            : users
+        }
+        done={done}
+      />
+    </div>
   );
 }

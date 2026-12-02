@@ -2,12 +2,8 @@ import type { Metadata } from "next";
 import { requireStaff } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSeriesStatus } from "@/lib/services/index-import";
-import { addMonths, formatDate, today } from "@/lib/dates";
-import {
-  INDEX_KIND_LABELS,
-  SERIES_INDEX_KINDS,
-  type IndexKind,
-} from "@/lib/domain/enums";
+import { addMonths, formatDate, toDateInput, today } from "@/lib/dates";
+import { INDEX_KIND_LABELS } from "@/lib/domain/enums";
 import {
   Alert,
   Badge,
@@ -25,21 +21,41 @@ import {
 import { SeriesChart } from "./series-chart";
 import { ImportButton } from "./import-button";
 import { AdjustmentCalculator } from "./calculator";
+import { IndexValueManager, type ValueRow } from "./value-manager";
+import {
+  MANUAL_INDEX_KINDS,
+  formatIndexValue,
+  indexStaleState,
+  toIndexValueInput,
+} from "./value-rules";
 
 export const metadata: Metadata = { title: "Indices" };
 
 export default async function IndicesPage() {
-  await requireStaff();
+  const session = await requireStaff();
 
   const now = today();
-  const status = await getSeriesStatus("AR");
+
+  // La serie es global por pais, no por inmobiliaria (IndexValue no tiene
+  // orgId: lo que publica el BCRA es el mismo numero para todos). Se lee el
+  // pais de la organizacion y no una constante "AR" porque las acciones de
+  // carga y borrado guardan con ese mismo pais: si la pantalla mostrara AR y la
+  // accion escribiera otro pais, el boton de borrar apuntaria a una fila que no
+  // existe.
+  const org = await db.organization.findUnique({
+    where: { id: session.orgId },
+    select: { countryCode: true },
+  });
+  const countryCode = org?.countryCode ?? "AR";
+
+  const status = await getSeriesStatus(countryCode);
 
   // Ultimos dos años de ICL para el grafico. Se toma un valor por mes: 730
   // puntos diarios en un SVG de 700 px de ancho serian ruido, no informacion.
   const [iclSeries, latestValues, latestUva] = await Promise.all([
     db.indexValue.findMany({
       where: {
-        countryCode: "AR",
+        countryCode,
         kind: "ICL",
         date: { gte: addMonths(now, -24) },
       },
@@ -47,21 +63,62 @@ export default async function IndicesPage() {
       select: { date: true, value: true },
     }),
     db.indexValue.findMany({
-      where: { countryCode: "AR", kind: "ICL", date: { lte: now } },
+      where: { countryCode, kind: "ICL", date: { lte: now } },
       orderBy: { date: "desc" },
       take: 20,
       select: { date: true, value: true },
     }),
     db.indexValue.findFirst({
-      where: { countryCode: "AR", kind: "UVA", date: { lte: now } },
+      where: { countryCode, kind: "UVA", date: { lte: now } },
       orderBy: { date: "desc" },
       select: { date: true, value: true },
     }),
   ]);
 
+  // Ultimos valores de cada serie, para poder corregirlos o borrarlos desde la
+  // misma pantalla. Seis por indice alcanzan: lo que se arregla es casi siempre
+  // lo que se acaba de cargar mal.
+  const recentByKind = await Promise.all(
+    MANUAL_INDEX_KINDS.map((kind) =>
+      db.indexValue.findMany({
+        where: { countryCode, kind },
+        orderBy: { date: "desc" },
+        take: 6,
+        select: { id: true, kind: true, date: true, value: true, source: true },
+      }),
+    ),
+  );
+
+  const editableRows: ValueRow[] = recentByKind.flat().map((v) => ({
+    id: v.id,
+    kind: v.kind,
+    dateInput: toDateInput(v.date),
+    dateLabel: formatDate(v.date),
+    valueLabel: formatIndexValue(v.value),
+    valueInput: toIndexValueInput(v.value),
+    source: v.source,
+  }));
+
   const monthly = pickMonthly(iclSeries);
 
-  const icl = status.find((s) => s.kind === "ICL");
+  // Estado de TODAS las series, incluidas las que no tienen ningun valor: un
+  // indice sin datos no aparece en el groupBy y es justamente el caso mas grave
+  // (un contrato en IPC sin un solo valor cargado no se puede ajustar nunca).
+  const byKind = new Map(status.map((s) => [s.kind, s]));
+  const seriesRows = MANUAL_INDEX_KINDS.map((kind) => {
+    const s = byKind.get(kind);
+    return {
+      kind,
+      count: s?.count ?? 0,
+      firstDate: s?.firstDate ?? null,
+      lastDate: s?.lastDate ?? null,
+      state: indexStaleState(kind, s?.lastDate ?? null, now),
+    };
+  });
+
+  const problems = seriesRows.filter(
+    (r) => r.state.tone === "danger" || r.state.tone === "neutral",
+  );
 
   // Variacion interanual: el numero que un operador usa para explicarle a un
   // propietario por que el alquiler sube lo que sube.
@@ -69,10 +126,6 @@ export default async function IndicesPage() {
   const yearAgo = iclSeries.find((v) => v.date >= addMonths(now, -12));
   const yoy =
     last && yearAgo && yearAgo.value > 0 ? last.value / yearAgo.value - 1 : null;
-
-  const missing = SERIES_INDEX_KINDS.filter(
-    (k) => !status.some((s) => s.kind === k),
-  );
 
   return (
     <>
@@ -82,12 +135,23 @@ export default async function IndicesPage() {
         action={<ImportButton />}
       />
 
-      {icl && icl.staleDays !== null && icl.staleDays > 5 ? (
+      {problems.length > 0 ? (
         <div className="mb-6">
-          <Alert tone="danger" title="La serie del ICL esta atrasada">
-            El ultimo valor cargado tiene {icl.staleDays} dias. Los ajustes que
-            se calculen ahora van a usar ese valor, no el de hoy. Actualiza la
-            serie antes de aplicar ajustes.
+          <Alert
+            tone="danger"
+            title={
+              problems.length === 1
+                ? `Hay un indice sin valores al dia: ${problems[0]!.kind}`
+                : `Hay ${problems.length} indices sin valores al dia`
+            }
+          >
+            <ul className="mt-1 space-y-1">
+              {problems.map((p) => (
+                <li key={p.kind}>
+                  <strong>{p.kind}:</strong> {p.state.label}. {p.state.detail}
+                </li>
+              ))}
+            </ul>
           </Alert>
         </div>
       ) : null}
@@ -156,7 +220,7 @@ export default async function IndicesPage() {
                 </tr>
               </thead>
               <tbody>
-                {status.map((s) => (
+                {seriesRows.map((s) => (
                   <Tr key={s.kind}>
                     <Td>
                       <p className="text-[13px] font-medium">{s.kind}</p>
@@ -164,7 +228,7 @@ export default async function IndicesPage() {
                         className="text-xs"
                         style={{ color: "var(--text-muted)" }}
                       >
-                        {INDEX_KIND_LABELS[s.kind] ?? s.kind}
+                        {INDEX_KIND_LABELS[s.kind]}
                       </p>
                     </Td>
                     <Td align="right">
@@ -183,38 +247,7 @@ export default async function IndicesPage() {
                       </span>
                     </Td>
                     <Td>
-                      {s.staleDays === null ? (
-                        <Badge tone="neutral">sin datos</Badge>
-                      ) : s.staleDays <= 2 ? (
-                        <Badge tone="ok">al dia</Badge>
-                      ) : s.staleDays <= 5 ? (
-                        <Badge tone="warn">{s.staleDays} dias</Badge>
-                      ) : (
-                        <Badge tone="danger">{s.staleDays} dias</Badge>
-                      )}
-                    </Td>
-                  </Tr>
-                ))}
-                {missing.map((k) => (
-                  <Tr key={k}>
-                    <Td>
-                      <p className="text-[13px] font-medium">{k}</p>
-                      <p
-                        className="text-xs"
-                        style={{ color: "var(--text-muted)" }}
-                      >
-                        {INDEX_KIND_LABELS[k as IndexKind]}
-                      </p>
-                    </Td>
-                    <Td align="right">
-                      <span className="text-xs" style={{ color: "var(--text-subtle)" }}>
-                        0
-                      </span>
-                    </Td>
-                    <Td align="right">—</Td>
-                    <Td align="right">—</Td>
-                    <Td>
-                      <Badge tone="neutral">sin cargar</Badge>
+                      <Badge tone={s.state.tone}>{s.state.label}</Badge>
                     </Td>
                   </Tr>
                 ))}
@@ -225,10 +258,19 @@ export default async function IndicesPage() {
               style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}
             >
               ICL y UVA se descargan de la API v4.0 del BCRA. El IPC lo publica
-              el INDEC, que no expone una API equivalente: se carga por
-              importacion manual.
+              el INDEC, que no expone una API equivalente: se carga a mano con
+              el formulario de abajo, igual que el CER y el CVS.
             </div>
           </Card>
+
+          <IndexValueManager
+            kinds={MANUAL_INDEX_KINDS.map((kind) => ({
+              kind,
+              label: INDEX_KIND_LABELS[kind],
+            }))}
+            rows={editableRows}
+            defaultDate={toDateInput(now)}
+          />
 
           <Card>
             <CardHeader

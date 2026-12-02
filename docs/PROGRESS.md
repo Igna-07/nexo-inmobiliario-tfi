@@ -835,6 +835,42 @@ MARKETING "por las dudas" multiplicaría el costo sin necesidad.
 
 ---
 
+### 84. El inquilino, con su piso y su departamento
+
+`Unit.floor` existía pero nadie lo cargaba: el piso y la puerta vivían juntos
+dentro de `label` ("3 B"). Ahora son dos datos (`floor` y `number`), una
+migración los separó en los que ya estaban, y el alta de inquilino los elige
+en cascada (edificio → piso → departamento), mostrando quién vive en cada uno
+y sin dejar elegir los ocupados. La pantalla **Inquilinos** mira la cartera
+desde la persona (quién vive dónde, cuánto debe, si puede entrar al portal);
+el contrato sigue siendo el que ata unidad y persona, y se carga después con
+la unidad ya precargada.
+
+### 85. Ingreso por PIN, y por qué además pide el documento
+
+Los inquilinos entran todos por `/ingresar` con **documento + PIN de 6
+dígitos** (hash bcrypt, generado al azar por el equipo, se muestra una sola
+vez). El documento no es un segundo secreto: es el nombre de usuario. Sin él,
+probar PINs al azar entra en la cuenta de *cualquiera* (con 300 inquilinos,
+uno de cada 3.300 intentos acierta); con él, cada intento apunta a una sola
+persona. Tres límites: 5 por documento y 20 por IP cada 15 minutos, más un
+contador por inmobiliaria que avisa en el tablero si alguien está probando al
+azar. La sesión abierta con PIN dura 1 día y no 7. Solo abre cuentas de
+portal: un PIN nunca entra a una cuenta del equipo.
+
+**Riesgo aceptado y anotado (D32):** sigue siendo un solo factor. El revisor
+de seguridad recomendó pedir un código al teléfono la primera vez en cada
+dispositivo; no se hizo porque todavía no están cargadas las credenciales de
+WhatsApp ni de email del cliente.
+
+### 86. Nada sin forma de corregirse
+
+Barrido de callejones sin salida: valores de índice (ICL, IPC, CER, CVS, UVA)
+cargables y editables a mano con aviso de cuántos ajustes los usaron; agenda
+editable, reprogramable y con "deshacer"; reclamos editables y reasignables a
+otra unidad salvo que ya se hayan liquidado; nombre y email del equipo
+editables; acceso al portal reactivable.
+
 ## Deuda técnica conocida
 
 | # | Asunto | Impacto | Cuándo |
@@ -869,6 +905,7 @@ MARKETING "por las dudas" multiplicaría el costo sin necesidad.
 | D29 | Consorcios: el fondo de reserva se acumula por lo liquidado (devengado), no por lo cobrado. Si una unidad no paga, el fondo informado es mayor que la plata efectivamente reservada | Bajo | Fase 7.1b |
 | D30 | Saldo a favor: un cobro cargado a mano ya no puede superar la deuda; uno de Mercado Pago que sobra queda a cuenta sin aplicarse solo a la cuota siguiente (falta aplicarlo con su asiento) | Bajo | — |
 | D31 | Audios, fotos y documentos de WhatsApp entran como nota ("[Mensaje de voz]"); falta descargarlos al panel desde la Graph API | Medio | — |
+| D32 | El ingreso por PIN es un solo factor: falta el código al teléfono la primera vez en cada dispositivo (requiere WhatsApp o email configurados) | Medio | — |
 | D8 | 3 vulnerabilidades `high` en el toolchain del CLI de Prisma (dev-only, no llegan al runtime) | Bajo | revisar al actualizar Prisma |
 
 ---

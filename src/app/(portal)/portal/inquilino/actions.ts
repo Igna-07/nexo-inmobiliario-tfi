@@ -11,22 +11,32 @@ import { revalidatePath } from "next/cache";
 import { findIntegration, type MercadoPagoConfig, type MercadoPagoSecrets } from "@/lib/integrations/registry";
 import { createPaymentLink } from "@/lib/integrations/mercadopago";
 
+export interface PayState {
+  error?: string;
+}
+
 /**
  * Pago online del saldo (ROADMAP 4.4, deuda D20).
  *
  * El importe lo calcula el servidor con el mismo motor que muestra el saldo
  * (decision 54): el inquilino no elige cuanto pagar ni puede tocar el monto.
  * El contrato se verifica contra la sesion (decision 53).
+ *
+ * Devuelve `{ error }` en vez de tirar: un error de Mercado Pago no puede
+ * dejar al inquilino en una pantalla de crash sin saber si pago o no.
  */
-export async function payOnlineAction(formData: FormData): Promise<void> {
+export async function payOnlineAction(
+  _prev: PayState,
+  formData: FormData,
+): Promise<PayState> {
   const session = await requireRole("TENANT");
   const leaseId = String(formData.get("leaseId") ?? "");
   if (!session.contactId || !(await tenantOwnsLease(session.orgId, session.contactId, leaseId))) {
-    throw new Error("Contrato inexistente.");
+    return { error: "Contrato inexistente." };
   }
 
   const mp = await findIntegration<MercadoPagoConfig, MercadoPagoSecrets>(session.orgId, "MERCADOPAGO");
-  if (!mp) throw new Error("El pago online no esta habilitado.");
+  if (!mp) return { error: "El pago online no esta habilitado." };
 
   const { totalCents } = await getLeaseBalance(leaseId);
   if (totalCents <= 0) redirect("/portal/inquilino");
@@ -41,16 +51,26 @@ export async function payOnlineAction(formData: FormData): Promise<void> {
 
   const baseUrl = await appUrl();
 
-  const link = await createPaymentLink(mp.secrets, {
-    leaseId,
-    amountCents: totalCents,
-    title: `Alquiler ${lease.unit.property.name} ${lease.unit.label} (${lease.number})`,
-    payerEmail: session.email || null,
-    baseUrl,
-    orgSlug: org.slug,
-  });
+  let initPoint: string;
+  try {
+    const link = await createPaymentLink(mp.secrets, {
+      leaseId,
+      amountCents: totalCents,
+      title: `Alquiler ${lease.unit.property.name} ${lease.unit.label} (${lease.number})`,
+      payerEmail: session.email || null,
+      baseUrl,
+      orgSlug: org.slug,
+    });
+    initPoint = link.initPoint;
+  } catch {
+    return {
+      error:
+        "No pudimos abrir el pago con Mercado Pago. Proba de nuevo en un rato, o escribinos y lo arreglamos.",
+    };
+  }
 
-  redirect(link.initPoint);
+  // Fuera del try: `redirect` corta el flujo tirando, y un catch se lo comeria.
+  redirect(initPoint);
 }
 
 export interface RequestState {

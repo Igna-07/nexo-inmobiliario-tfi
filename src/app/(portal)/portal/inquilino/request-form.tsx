@@ -8,32 +8,81 @@ import { openRequestAction, type RequestState } from "./actions";
 /**
  * Reportar un problema desde el portal. Arranca cerrado (un boton) para no
  * ocupar la pantalla de quien entra a ver su saldo.
+ *
+ * Despues de enviar, el aviso queda y el formulario vuelve a estar disponible:
+ * en un departamento se rompen dos cosas el mismo dia, y antes la unica salida
+ * era recargar la pagina.
  */
 export function RequestForm({ leaseId }: { leaseId: string }) {
+  // El estado del reclamo vive en `RequestFields`; remontarlo con otra `key`
+  // es lo que lo resetea. Los avisos de los reclamos ya enviados quedan aca.
+  const [round, setRound] = useState(0);
+  const [sent, setSent] = useState<string[]>([]);
+
+  return (
+    <div className="space-y-3 px-5 pb-5">
+      {sent.map((message) => (
+        <Alert key={message} tone="ok">
+          {message}
+        </Alert>
+      ))}
+      <RequestFields
+        key={round}
+        leaseId={leaseId}
+        onAgain={(message) => {
+          setSent((prev) => [...prev, message]);
+          setRound((r) => r + 1);
+        }}
+      />
+    </div>
+  );
+}
+
+function RequestFields({
+  leaseId,
+  onAgain,
+}: {
+  leaseId: string;
+  onAgain: (message: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState<RequestState, FormData>(openRequestAction, {});
 
   if (state.ok) {
     return (
-      <div className="px-5 pb-5">
+      <div className="space-y-3">
         <Alert tone="ok">{state.message}</Alert>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          className="h-11"
+          onClick={() => onAgain(state.message ?? "Reclamo registrado.")}
+        >
+          <Wrench size={16} />
+          Reportar otro
+        </Button>
       </div>
     );
   }
 
   if (!open) {
     return (
-      <div className="px-5 pb-5">
-        <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(true)}>
-          <Wrench size={14} />
-          Reportar un problema
-        </Button>
-      </div>
+      <Button
+        type="button"
+        variant="secondary"
+        size="lg"
+        className="h-11"
+        onClick={() => setOpen(true)}
+      >
+        <Wrench size={16} />
+        Reportar un problema
+      </Button>
     );
   }
 
   return (
-    <form action={formAction} className="space-y-3 px-5 pb-5">
+    <form action={formAction} className="space-y-3">
       <input type="hidden" name="leaseId" value={leaseId} />
       {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
       <Field label="Que paso">
@@ -50,11 +99,17 @@ export function RequestForm({ leaseId }: { leaseId: string }) {
           <option value="EMERGENCY">Emergencia (perdida de gas, inundacion, sin luz)</option>
         </Select>
       </Field>
-      <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={pending}>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="lg" className="h-11" disabled={pending}>
           {pending ? "Enviando..." : "Enviar reclamo"}
         </Button>
-        <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(false)}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          className="h-11"
+          onClick={() => setOpen(false)}
+        >
           Cancelar
         </Button>
       </div>

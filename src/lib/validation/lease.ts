@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   CHARGE_KINDS,
   COMMISSION_MODES,
+  CURRENCIES,
   GUARANTEE_KINDS,
   INDEX_KINDS,
   PAYABLE_TO,
@@ -62,7 +63,13 @@ export const leaseSchema = z
 
     /** Alquiler inicial, como lo escribe el operador. */
     rent: z.string().min(1, "Ingresa el alquiler inicial."),
-    currency: z.string().default("ARS"),
+    /**
+     * Enum y no texto libre: la moneda del contrato se copia tal cual a cada
+     * cuota y a cada cobro, asi que un post adulterado con "USD" dejaria
+     * importes en pesos etiquetados en dolares (y cualquier otro string
+     * directamente romperia los totales por moneda).
+     */
+    currency: z.enum(CURRENCIES).default("ARS"),
 
     // --- Ajuste ------------------------------------------------------------
     adjustmentIndex: z.enum(INDEX_KINDS),

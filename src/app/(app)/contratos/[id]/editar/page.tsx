@@ -5,7 +5,9 @@ import { ArrowLeft } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { toDateInput } from "@/lib/dates";
-import { Alert, PageHeader } from "@/components/ui";
+import { isLiveLease } from "@/lib/services/leases";
+import { LEASE_STATUS_LABELS, type LeaseStatus } from "@/lib/domain/enums";
+import { Alert, LinkButton, PageHeader } from "@/components/ui";
 import { LeaseForm } from "../../lease-form";
 
 export const metadata: Metadata = { title: "Editar contrato" };
@@ -43,6 +45,28 @@ export default async function EditarContratoPage({
   ]);
 
   if (!lease) notFound();
+
+  // Un contrato rescindido o finalizado ya no se edita (la accion lo rechaza):
+  // se explica en vez de mostrar un formulario que no va a guardar.
+  if (!isLiveLease(lease.status)) {
+    return (
+      <div className="mx-auto max-w-4xl">
+        <PageHeader title="Editar contrato" subtitle={lease.number} />
+        <Alert
+          tone="warn"
+          title={`Este contrato esta ${(LEASE_STATUS_LABELS[lease.status as LeaseStatus] ?? "finalizado").toLowerCase()}`}
+        >
+          Ya no se edita: de el cuelgan cuotas, cobros y liquidaciones emitidos.
+          Si hay que volver a alquilar la unidad, carga un contrato nuevo.
+        </Alert>
+        <div className="mt-4">
+          <LinkButton href={`/contratos/${lease.id}`} size="sm" variant="ghost">
+            Volver al contrato
+          </LinkButton>
+        </div>
+      </div>
+    );
+  }
 
   const money = (c: bigint | null) =>
     c === null ? "" : (Number(c) / 100).toString();

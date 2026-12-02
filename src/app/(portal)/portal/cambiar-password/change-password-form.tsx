@@ -37,7 +37,7 @@ export function ChangePasswordForm() {
 function SubmitButton() {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" disabled={pending}>
+    <Button type="submit" size="lg" className="h-11" disabled={pending}>
       {pending ? "Guardando..." : "Cambiar contrasena"}
     </Button>
   );

@@ -81,6 +81,13 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Administracion",
     items: [
       {
+        label: "Inquilinos",
+        href: "/inquilinos",
+        icon: "Users",
+        phase: 1,
+        description: "Quien vive en cada departamento",
+      },
+      {
         label: "Contratos",
         href: "/contratos",
         icon: "FileSignature",

@@ -60,13 +60,16 @@ async function main() {
   await db.leaseParty.deleteMany();
   await db.lease.deleteMany();
   await db.ownership.deleteMany();
+  // Antes que las unidades: una orden de trabajo y un reclamo no pueden quedar
+  // sin unidad (onDelete: Restrict), porque son lo que se le descuenta al
+  // propietario en la liquidacion.
+  await db.workOrder.deleteMany();
+  await db.maintenanceRequest.deleteMany();
   await db.unit.deleteMany();
   await db.property.deleteMany();
   await db.journalLine.deleteMany();
   await db.journalEntry.deleteMany();
   await db.account.deleteMany();
-  await db.workOrder.deleteMany();
-  await db.maintenanceRequest.deleteMany();
   await db.activity.deleteMany();
   await db.lead.deleteMany();
   await db.document.deleteMany();
@@ -352,6 +355,10 @@ async function main() {
         orgId: org.id,
         propertyId: spec.property.id,
         label: spec.label,
+        // El piso y la puerta se guardan separados: es como se elige un
+        // departamento al cargar un inquilino ("3 B" = piso 3, puerta B).
+        floor: spec.label.includes(" ") ? spec.label.split(" ")[0] : null,
+        number: spec.label.includes(" ") ? spec.label.split(" ").slice(1).join(" ") : spec.label,
         kind: spec.kind,
         status: "AVAILABLE",
         rooms: spec.rooms,
@@ -659,6 +666,12 @@ async function main() {
   const portalTenant = tenants[4]!; // Medina, Lucia: tiene deuda, se ve mejor
   const portalOwner = owners[1]!; // Bermudez, Alicia: tiene condominio
 
+  // PIN fijo SOLO para la demostracion: el inquilino entra en /ingresar con su
+  // documento y estos 6 numeros. En una instalacion real lo genera el equipo al
+  // azar desde Inquilinos y se muestra una sola vez.
+  const DEMO_PIN = "407213";
+  const demoPinHash = await hashPassword(DEMO_PIN);
+
   await db.user.create({
     data: {
       orgId: org.id,
@@ -668,6 +681,8 @@ async function main() {
       role: "TENANT",
       contactId: portalTenant.id,
       phone: portalTenant.phone,
+      pinHash: demoPinHash,
+      pinSetAt: new Date(),
     },
   });
 
@@ -680,10 +695,12 @@ async function main() {
       role: "LANDLORD",
       contactId: portalOwner.id,
       phone: portalOwner.phone,
+      pinHash: demoPinHash,
+      pinSetAt: new Date(),
     },
   });
 
-  console.log("  2 accesos creados (inquilino y propietario).");
+  console.log(`  2 accesos creados (inquilino y propietario). PIN de demo: ${DEMO_PIN}`);
 
   console.log("Cargando conversaciones de demostracion...");
 
@@ -959,6 +976,7 @@ async function main() {
 
   PORTAL EXTERNO
     lucia@mail.com      / ${PASSWORD}   (Inquilina, con deuda)
+    ... o en /ingresar con documento ${portalTenant.docNumber ?? "-"} y PIN ${DEMO_PIN}
     alicia@mail.com     / ${PASSWORD}   (Propietaria, con condominio)
 ========================================================
 `);

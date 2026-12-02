@@ -419,3 +419,50 @@ export async function deactivatePortalAccessAction(
   if (user.contactId) revalidatePath(`/contactos/${user.contactId}`);
   return { ok: true };
 }
+
+/**
+ * Vuelve a habilitar un acceso de portal dado de baja.
+ *
+ * Faltaba, y la baja era definitiva: el usuario queda creado, asi que
+ * `grantPortalAccessAction` se niega ("ya tiene un usuario de portal") y un
+ * clic en "Desactivar" dejaba al inquilino afuera para siempre.
+ *
+ * Reactivar NO revive la contrasena vieja: se genera una temporal nueva y se
+ * cortan las sesiones. Entre la baja y el alta pudo pasar cualquier cosa con
+ * la anterior, y el motivo de la baja pudo ser justamente que se filtro.
+ */
+export async function reactivatePortalAccessAction(
+  _prev: PortalAccessState,
+  formData: FormData,
+): Promise<PortalAccessState> {
+  const session = await requireRole("ADMIN", "MANAGER");
+
+  const userId = String(formData.get("userId") ?? "");
+  if (!userId) return { error: "Falta el usuario." };
+
+  const user = await db.user.findFirst({
+    where: {
+      id: userId,
+      orgId: session.orgId,
+      role: { in: ["TENANT", "LANDLORD"] },
+    },
+    select: { id: true, email: true, contactId: true, isActive: true },
+  });
+  if (!user) return { error: "No existe el usuario." };
+  if (user.isActive) return { error: "El acceso ya estaba activo." };
+
+  const tempPassword = generateTempPassword();
+  const passwordHash = await hashPassword(tempPassword);
+  await db.user.update({
+    where: { id: user.id },
+    data: {
+      isActive: true,
+      passwordHash,
+      sessionsRevokedAt: revokeSessionsNow(),
+    },
+  });
+
+  if (user.contactId) revalidatePath(`/contactos/${user.contactId}`);
+  const emailed = await emailTempPassword(session.orgId, user.email, tempPassword);
+  return { ok: true, tempPassword, email: user.email, emailed };
+}

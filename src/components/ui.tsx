@@ -28,7 +28,7 @@ export function Card({
   return (
     <Tag
       className={cn(
-        "rounded-2xl border bg-[var(--surface)]",
+        "rounded-2xl border bg-[var(--surface)] shadow-[var(--shadow-sm)]",
         className,
       )}
       style={{ borderColor: "var(--border)" }}
@@ -444,7 +444,10 @@ export function Field({
 export const inputClasses = cn(
   "block w-full rounded-lg border bg-[var(--surface)] px-3 py-2 text-sm",
   "placeholder:text-[var(--text-subtle)]",
-  "focus:border-[var(--accent)] focus:outline-none",
+  // Sin `focus:outline-none`: el anillo global de `:focus-visible` tiene que
+  // poder dibujarse (globals.css). Era la razon por la que ningun campo de la
+  // app mostraba foco.
+  "focus:border-[var(--accent)]",
   "disabled:opacity-60",
 );
 

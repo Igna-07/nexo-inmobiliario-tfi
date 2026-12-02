@@ -8,6 +8,7 @@ import { requireRole, revokeSessionsNow } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
 import { db } from "@/lib/db";
 import { STAFF_ROLES, type UserRole } from "@/lib/domain/enums";
+import { parseMemberProfile } from "./validation";
 
 /**
  * Alta y administracion del equipo comercial (staff): captadores, closers,
@@ -38,6 +39,7 @@ export interface MemberActionState {
 export interface RowActionState {
   ok?: boolean;
   error?: string;
+  message?: string;
 }
 
 /** Alfabeto sin caracteres ambiguos (0/O, 1/l/I): se dicta por telefono. */
@@ -161,6 +163,68 @@ export async function resetMemberPasswordAction(
     "Se restablecio tu contrasena.",
   );
   return { ok: true, tempPassword, email: user.email, emailed };
+}
+
+/**
+ * Corrige nombre y email de un miembro del equipo.
+ *
+ * El email es identidad: con el entra al sistema. Si cambia, se le cierran las
+ * sesiones abiertas (igual que al restablecer la contrasena) para que no quede
+ * una sesion viva atada al email anterior. El choque de email se avisa antes de
+ * guardar: la base tiene `@@unique([orgId, email])` y dejar que explote la
+ * restriccion le muestra al operador un error de Prisma en vez de "ese email ya
+ * esta usado".
+ *
+ * A diferencia del rol y de la baja, aca SI se permite editarse a si mismo:
+ * corregirse el propio apellido no da ningun permiso que no se tenga.
+ */
+export async function updateMemberProfileAction(
+  _prev: RowActionState,
+  formData: FormData,
+): Promise<RowActionState> {
+  const session = await requireRole("ADMIN", "MANAGER");
+  const userId = String(formData.get("userId") ?? "");
+  if (!userId) return { error: "Falta el usuario." };
+
+  const parsed = parseMemberProfile({
+    fullName: String(formData.get("fullName") ?? ""),
+    email: String(formData.get("email") ?? ""),
+  });
+  if ("error" in parsed) return { error: parsed.error };
+
+  const user = await findManageableMember(session.orgId, userId);
+  if (!user) return { error: "No existe el usuario." };
+  if (user.role === "ADMIN" && session.role !== "ADMIN") {
+    return { error: "Solo un administrador puede editar los datos de otro administrador." };
+  }
+
+  const emailChanged = parsed.email !== user.email;
+  if (emailChanged) {
+    // Igual que en el alta: unico en toda la instancia, no solo en la org,
+    // porque el login busca por email sin filtrar por organizacion.
+    const clash = await db.user.findFirst({
+      where: { email: parsed.email, id: { not: user.id } },
+      select: { id: true },
+    });
+    if (clash) return { error: `Ya existe un usuario con el email ${parsed.email}.` };
+  }
+
+  await db.user.update({
+    where: { id: user.id },
+    data: {
+      fullName: parsed.fullName,
+      email: parsed.email,
+      ...(emailChanged ? { sessionsRevokedAt: revokeSessionsNow() } : {}),
+    },
+  });
+
+  revalidatePath("/equipo");
+  return {
+    ok: true,
+    message: emailChanged
+      ? "Datos guardados. Al cambiar el email se cerraron sus sesiones: tiene que volver a entrar con el nuevo."
+      : "Datos guardados.",
+  };
 }
 
 export async function setMemberActiveAction(

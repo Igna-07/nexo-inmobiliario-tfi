@@ -47,7 +47,36 @@ import { emitEvent } from "@/lib/services/automation";
  *
  * 3. Cada peso es de quien era titular el DIA DEL COBRO (ver ownership.ts): si
  *    la unidad se vende a mitad de mes, lo cobrado antes es del vendedor.
+ *
+ * 4. UNA LIQUIDACION POR MONEDA. Un propietario puede tener una unidad alquilada
+ *    en pesos y otra en dolares: sumar los dos cobros daria un numero que no
+ *    existe en ninguna moneda y que se le transferiria a una persona real. Cada
+ *    liquidacion declara su `currency` y solo toma las cobranzas de contratos en
+ *    esa moneda; si hay pendientes en varias, se emite una por cada una.
  */
+
+/**
+ * Decide que moneda se rinde y cuales quedan para otra liquidacion.
+ *
+ * Pura y exportada para poder probar la regla sin base: es la que impide que un
+ * propietario con una unidad en pesos y otra en dolares reciba un total que
+ * suma las dos.
+ *
+ * @param pending  monedas de las cobranzas pendientes del periodo
+ * @param requested moneda pedida por el llamador, si pidio una
+ * @param fallback  moneda de la organizacion, para cuando no hay cobranzas
+ */
+export function pickCurrency(
+  pending: readonly string[],
+  requested: string | undefined,
+  fallback: string,
+): { currency: string; otherCurrencies: string[] } {
+  // Orden alfabetico para que la primera sea siempre la misma: con ARS y USD
+  // arranca por ARS, que es donde van los descuentos de reparaciones.
+  const unique = [...new Set(pending)].sort();
+  const currency = requested ?? unique[0] ?? fallback;
+  return { currency, otherCurrencies: unique.filter((c) => c !== currency) };
+}
 
 export interface SettlementPreviewLine {
   leaseId: string;
@@ -74,6 +103,14 @@ export interface SettlementPreview {
   ownerId: string;
   ownerName: string;
   period: Period;
+  /** Moneda de esta liquidacion. Todos los importes estan en ella. */
+  currency: string;
+  /**
+   * Otras monedas en las que el propietario tiene cobranzas pendientes del
+   * periodo y que NO entran en esta vista previa. Cada una necesita su propia
+   * liquidacion.
+   */
+  otherCurrencies: string[];
   lines: SettlementPreviewLine[];
   /** Reparaciones a descontar, ya filtradas de las que se descontaron antes. */
   workOrders: DeductibleWorkOrder[];
@@ -90,17 +127,24 @@ export interface SettlementPreview {
  * liquidacion de marzo entra todo lo que ingreso en marzo, aunque corresponda a
  * la cuota de enero. Es como funciona una rendicion de fondos y es lo que el
  * propietario puede cruzar contra su resumen bancario.
+ *
+ * `currency` elige la moneda a rendir. Si no se indica, se toma la primera de
+ * las pendientes (orden alfabetico: ARS antes que USD) y las demas se informan
+ * en `otherCurrencies`: nunca se mezclan en un mismo total.
  */
 export async function previewSettlement(params: {
   orgId: string;
   ownerId: string;
   period: Period;
+  currency?: string;
 }): Promise<SettlementPreview> {
   const { orgId, ownerId, period } = params;
 
   const owner = await db.contact.findFirst({
     where: { id: ownerId, orgId },
-    select: { id: true, displayName: true },
+    // La moneda de la organizacion es el unico valor razonable cuando no hay
+    // ninguna cobranza que la determine (liquidacion solo con descuentos).
+    select: { id: true, displayName: true, org: { select: { currency: true } } },
   });
   if (!owner) throw new Error("No existe el propietario indicado.");
 
@@ -145,6 +189,7 @@ export async function previewSettlement(params: {
             select: {
               id: true,
               number: true,
+              currency: true,
               commissionRate: true,
               commissionMode: true,
               commissionFixedCents: true,
@@ -170,6 +215,18 @@ export async function previewSettlement(params: {
     },
   });
 
+  // Se parte por moneda ANTES de sumar nada. Sin esto, un propietario con una
+  // unidad en pesos y otra en dolares recibia un bruto que era la suma de las
+  // dos, un numero que no existe en ninguna moneda.
+  const { currency, otherCurrencies } = pickCurrency(
+    allocations.map((a) => a.invoice.lease.currency),
+    params.currency,
+    owner.org.currency,
+  );
+  const inCurrency = allocations.filter(
+    (a) => a.invoice.lease.currency === currency,
+  );
+
   // Se agrupa por contrato. Cada imputacion se reparte entre los titulares
   // vigentes el dia de SU cobro; `distribute` garantiza que las partes de los
   // condominos sumen exactamente lo cobrado, sin centavos huerfanos.
@@ -181,7 +238,7 @@ export async function previewSettlement(params: {
   };
   const buckets = new Map<string, Bucket>();
 
-  for (const alloc of allocations) {
+  for (const alloc of inCurrency) {
     const lease = alloc.invoice.lease;
     const owners = ownersAt(lease.unit.ownerships, alloc.payment.paymentDate);
     const index = owners.findIndex((o) => o.ownerId === ownerId);
@@ -283,6 +340,8 @@ export async function previewSettlement(params: {
     ownerId,
     ownerName: owner.displayName,
     period,
+    currency,
+    otherCurrencies,
     lines,
     workOrders,
     grossCents,
@@ -301,11 +360,18 @@ export interface DeductionInput {
 export interface IssueSettlementResult {
   settlementId: string;
   number: string;
+  /** Moneda de la liquidacion: todos los importes de este resultado estan en ella. */
+  currency: string;
   grossCents: Cents;
   commissionCents: Cents;
   deductionCents: Cents;
   netCents: Cents;
   lineCount: number;
+  /**
+   * Liquidaciones de las OTRAS monedas que tenia pendientes el propietario,
+   * emitidas en la misma corrida. Vacio en el caso normal (una sola moneda).
+   */
+  alsoIssued: IssueSettlementResult[];
 }
 
 /**
@@ -314,18 +380,30 @@ export interface IssueSettlementResult {
  * El sellado (`settledAt`) ocurre en la misma transaccion que la creacion. Es
  * la garantia de que un peso cobrado se rinde una sola vez, aunque dos
  * operadores corran el proceso al mismo tiempo.
+ *
+ * Si no se indica `currency` y el propietario cobro en mas de una moneda, se
+ * emite una liquidacion por cada una y las extra vuelven en `alsoIssued`. Los
+ * descuentos (reparaciones y los cargados a mano) van en la primera: la mas
+ * vieja de las monedas por orden alfabetico, que en la practica es ARS, la
+ * moneda en la que se pagan las reparaciones.
  */
 export async function issueSettlement(params: {
   orgId: string;
   ownerId: string;
   period: Period;
+  currency?: string;
   deductions?: DeductionInput[];
   issueDate?: Date;
   notes?: string | null;
 }): Promise<IssueSettlementResult> {
   const { orgId, ownerId, period, deductions = [], notes = null } = params;
 
-  const preview = await previewSettlement({ orgId, ownerId, period });
+  const preview = await previewSettlement({
+    orgId,
+    ownerId,
+    period,
+    currency: params.currency,
+  });
 
   if (
     preview.lines.length === 0 &&
@@ -369,6 +447,9 @@ export async function issueSettlement(params: {
         periodYear: period.year,
         periodMonth: period.month,
         issueDate,
+        // Explicito: antes se dejaba el default ARS del esquema y una
+        // liquidacion en dolares se guardaba como si fuera en pesos.
+        currency: preview.currency,
         grossCents: BigInt(preview.grossCents),
         commissionCents: BigInt(preview.commissionCents),
         deductionCents: BigInt(deductionCents),
@@ -438,7 +519,11 @@ export async function issueSettlement(params: {
     }
 
     // Aca es donde los honorarios dejan de ser pasivo hacia el propietario y
-    // pasan a ser ingreso de la inmobiliaria.
+    // pasan a ser ingreso de la inmobiliaria. El asiento toma los importes de
+    // ESTA liquidacion, asi que esta en su misma moneda. El libro todavia no
+    // tiene columna de moneda (`JournalEntry`): mientras no la tenga, los
+    // honorarios de una liquidacion en dolares se registran como importe sin
+    // moneda, igual que ya pasaba con los cobros en dolares.
     await postSettlement(tx, {
       orgId,
       settlementId: created.id,
@@ -459,20 +544,42 @@ export async function issueSettlement(params: {
     contactId: ownerId,
     variables: {
       periodo: formatPeriod(period),
-      importe: formatMoney(netCents),
+      importe: formatMoney(netCents, { currency: preview.currency }),
       numero: settlement.number,
     },
     dedupeSuffix: settlement.id,
   });
 
+  // Las otras monedas, cada una con su propia liquidacion. Van despues de la
+  // primera a proposito: las reparaciones ya quedaron tomadas por ella y
+  // `findDeductibleWorkOrders` no las vuelve a ofrecer, asi que no se
+  // descuentan dos veces. Solo si el llamador no pidio una moneda puntual.
+  const alsoIssued: IssueSettlementResult[] = [];
+  if (!params.currency) {
+    for (const currency of preview.otherCurrencies) {
+      alsoIssued.push(
+        await issueSettlement({
+          orgId,
+          ownerId,
+          period,
+          currency,
+          issueDate: params.issueDate,
+          notes,
+        }),
+      );
+    }
+  }
+
   return {
     settlementId: settlement.id,
     number: settlement.number,
+    currency: preview.currency,
     grossCents: preview.grossCents,
     commissionCents: preview.commissionCents,
     deductionCents,
     netCents,
     lineCount: settlement._count.lines,
+    alsoIssued,
   };
 }
 

@@ -6,6 +6,7 @@ import { Alert, Badge, Button, Field, Select } from "@/components/ui";
 import {
   deactivatePortalAccessAction,
   grantPortalAccessAction,
+  reactivatePortalAccessAction,
   resetPortalPasswordAction,
   type PortalAccessState,
 } from "../actions";
@@ -145,8 +146,16 @@ function ExistingAccess({
 
       {canManage ? (
         <div className="flex flex-wrap gap-2 pt-1">
-          <ResetPasswordForm userId={user.id} />
-          {user.isActive ? <DeactivateForm userId={user.id} /> : null}
+          {user.isActive ? (
+            <>
+              <ResetPasswordForm userId={user.id} />
+              <DeactivateForm userId={user.id} />
+            </>
+          ) : (
+            // Desactivado: el unico boton que tiene sentido es volver a
+            // habilitarlo, y ya genera contrasena nueva.
+            <ReactivateForm userId={user.id} />
+          )}
         </div>
       ) : null}
     </div>
@@ -177,6 +186,40 @@ function ResetButton() {
   return (
     <Button type="submit" variant="secondary" size="sm" disabled={pending}>
       {pending ? "Generando..." : "Restablecer contrasena"}
+    </Button>
+  );
+}
+
+function ReactivateForm({ userId }: { userId: string }) {
+  const [state, formAction] = useActionState<PortalAccessState, FormData>(
+    reactivatePortalAccessAction,
+    {},
+  );
+
+  // La contrasena temporal se muestra igual que en el alta: reactivar no
+  // revive la vieja, el operador tiene que pasarle una nueva.
+  if (state.ok && state.tempPassword) {
+    return <TempPasswordAlert email={state.email} tempPassword={state.tempPassword} emailed={state.emailed} />;
+  }
+
+  return (
+    <form action={formAction} className="space-y-2">
+      <input type="hidden" name="userId" value={userId} />
+      {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
+      <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+        Al reactivar se genera una contrasena temporal nueva: la anterior deja
+        de servir.
+      </p>
+      <ReactivateButton />
+    </form>
+  );
+}
+
+function ReactivateButton() {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" variant="secondary" size="sm" disabled={pending}>
+      {pending ? "Reactivando..." : "Reactivar acceso"}
     </Button>
   );
 }

@@ -8,32 +8,31 @@ import { KeyRound, LogOut, Phone } from "lucide-react";
  * ver cuanto debe y a bajar un recibo, no a navegar un sistema. Todo lo que
  * necesita cabe en una pantalla.
  *
- * El telefono de la inmobiliaria va visible arriba: la mayoria de las visitas
- * al portal terminan en una llamada, y esconder el contacto solo genera
- * frustracion.
+ * El telefono de la inmobiliaria va visible SIEMPRE, tambien en telefono: la
+ * mayoria de las visitas al portal terminan en una llamada, y en el celular es
+ * donde el boton de llamar mas sirve. En pantalla chica queda solo el icono,
+ * con area de toque de 44px.
  */
 export function PortalHeader({
   orgName,
   orgPhone,
-  orgEmail,
   userName,
   isOwner,
 }: {
   orgName: string;
   orgPhone: string | null;
-  orgEmail: string | null;
   userName: string;
   isOwner: boolean;
 }) {
   return (
     <header
-      className="border-b"
+      className="sticky top-0 z-30 border-b"
       style={{ background: "var(--surface)", borderColor: "var(--border)" }}
     >
-      <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-5 py-3.5 lg:px-6">
+      <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-5 py-3 lg:px-6">
         <div className="flex items-center gap-2.5">
           <span
-            className="grid size-8 shrink-0 place-items-center rounded-lg text-sm font-bold text-white"
+            className="grid size-9 shrink-0 place-items-center rounded-lg text-sm font-bold text-white"
             style={{ background: "var(--accent)" }}
             aria-hidden
           >
@@ -52,46 +51,43 @@ export function PortalHeader({
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-1 sm:gap-2">
+          <p className="mr-2 max-w-[9rem] truncate text-xs font-medium sm:max-w-none">
+            {userName}
+          </p>
+
           {orgPhone ? (
             <a
               href={`tel:${orgPhone.replace(/\s/g, "")}`}
-              className="hidden items-center gap-1.5 text-xs font-medium sm:flex"
+              className="flex size-11 items-center justify-center gap-1.5 rounded-lg text-xs font-medium hover:bg-[var(--surface-2)] sm:w-auto sm:px-3"
               style={{ color: "var(--text-muted)" }}
+              aria-label={`Llamar a ${orgName}`}
+              title={`Llamar a ${orgPhone}`}
             >
-              <Phone size={13} />
-              {orgPhone}
+              <Phone size={16} />
+              <span className="hidden sm:inline">{orgPhone}</span>
             </a>
           ) : null}
 
-          <div className="text-right">
-            <p className="text-xs font-medium">{userName}</p>
-            {orgEmail ? (
-              <p className="text-[11px]" style={{ color: "var(--text-subtle)" }}>
-                {orgEmail}
-              </p>
-            ) : null}
-          </div>
-
           <Link
             href="/portal/cambiar-password"
-            className="grid size-8 place-items-center rounded-lg hover:bg-[var(--surface-2)]"
+            className="grid size-11 place-items-center rounded-lg hover:bg-[var(--surface-2)]"
             style={{ color: "var(--text-muted)" }}
-            aria-label="Cambiar contrasena"
-            title="Cambiar contrasena"
+            aria-label="Cambiar mi contrasena o mi PIN"
+            title="Cambiar mi contrasena o mi PIN"
           >
-            <KeyRound size={15} />
+            <KeyRound size={17} />
           </Link>
 
           <form action="/api/logout" method="post">
             <button
               type="submit"
-              className="grid size-8 place-items-center rounded-lg hover:bg-[var(--surface-2)]"
+              className="grid size-11 place-items-center rounded-lg hover:bg-[var(--surface-2)]"
               style={{ color: "var(--text-muted)" }}
               aria-label="Cerrar sesion"
               title="Cerrar sesion"
             >
-              <LogOut size={15} />
+              <LogOut size={17} />
             </button>
           </form>
         </div>

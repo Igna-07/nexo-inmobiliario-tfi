@@ -220,3 +220,74 @@ export async function getSeriesStatus(countryCode = "AR") {
       : null,
   }));
 }
+
+// --- Carga, correccion y baja de un valor puntual --------------------------
+//
+// La importacion del BCRA solo agrega lo que falta: no corrige ni borra. Estas
+// tres funciones son la via para el IPC (que el INDEC publica como un numero en
+// una pagina, sin API) y para arreglar un valor cargado mal, que antes era un
+// dato imposible de tocar desde el sistema.
+
+/** El valor cargado para una fecha exacta, o null si no hay. */
+export async function findIndexValue(params: {
+  kind: IndexKind;
+  date: Date;
+  countryCode?: string;
+}) {
+  const { kind, date, countryCode = "AR" } = params;
+  return db.indexValue.findUnique({
+    where: { countryCode_kind_date: { countryCode, kind, date } },
+    select: { id: true, value: true, source: true, date: true, kind: true },
+  });
+}
+
+/** Alta o correccion de un valor. La clave es (pais, indice, fecha). */
+export async function upsertIndexValue(params: {
+  kind: IndexKind;
+  date: Date;
+  value: number;
+  countryCode?: string;
+  source?: string;
+}): Promise<{ created: boolean }> {
+  const { kind, date, value, countryCode = "AR", source = "Carga manual" } = params;
+
+  const existing = await findIndexValue({ kind, date, countryCode });
+  if (existing) {
+    await db.indexValue.update({ where: { id: existing.id }, data: { value, source } });
+    return { created: false };
+  }
+
+  await db.indexValue.create({
+    data: { countryCode, kind, date, value, source },
+  });
+  return { created: true };
+}
+
+export async function deleteIndexValue(id: string, countryCode = "AR"): Promise<boolean> {
+  // El id ya identifica la fila; el countryCode se exige igual para que una
+  // organizacion de otro pais no pueda borrar la serie ajena por id.
+  const { count } = await db.indexValue.deleteMany({ where: { id, countryCode } });
+  return count > 0;
+}
+
+/**
+ * Cuantos ajustes YA APLICADOS usaron un valor puntual de la serie.
+ *
+ * `LeaseAdjustment` guarda el valor del indice que uso (`indexFrom`/`indexTo`)
+ * como copia exacta del Float de la serie, asi que la igualdad alcanza para
+ * encontrarlos sin recalcular nada. No se filtra por organizacion a proposito:
+ * la serie es global por pais, y si se toca el valor hay que avisar por todos
+ * los ajustes que dependieron de el, no solo por los de quien esta mirando.
+ */
+export async function countAdjustmentsUsingValue(params: {
+  kind: IndexKind;
+  value: number;
+}): Promise<number> {
+  return db.leaseAdjustment.count({
+    where: {
+      indexKind: params.kind,
+      status: "APPLIED",
+      OR: [{ indexFrom: params.value }, { indexTo: params.value }],
+    },
+  });
+}

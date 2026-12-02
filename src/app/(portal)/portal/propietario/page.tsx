@@ -20,6 +20,7 @@ import {
   CardHeader,
   EmptyState,
   Money,
+  PageHeader,
   Table,
   Td,
   Th,
@@ -64,29 +65,25 @@ export default async function PortalPropietarioPage() {
 
   return (
     <>
-      <div className="mb-6">
-        <h1 className="text-xl font-semibold tracking-tight">
-          Hola {firstName(data.contactName)}
-        </h1>
-        {hasRentals ? (
-          <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>
-            {data.units.length}{" "}
-            {data.units.length === 1 ? "unidad" : "unidades"} ·{" "}
-            {data.occupiedCount} alquiladas
-          </p>
-        ) : null}
-      </div>
+      <PageHeader
+        title={`Hola ${firstName(data.contactName)}`}
+        subtitle={
+          hasRentals
+            ? `${data.units.length} ${data.units.length === 1 ? "unidad" : "unidades"} · ${data.occupiedCount} alquiladas`
+            : undefined
+        }
+      />
 
       {expensas.length > 0 ? <ExpensasCard units={expensas} /> : null}
 
       {hasRentals ? (
         <>
-          <div className="mb-6 grid gap-4 sm:grid-cols-2">
+          <div className="stagger mb-6 grid gap-4 sm:grid-cols-2">
             <Card>
               <CardBody className="text-center">
                 <p
                   className="text-xs font-medium tracking-wide uppercase"
-                  style={{ color: "var(--text-subtle)" }}
+                  style={{ color: "var(--text-muted)" }}
                 >
                   Genera por mes
                 </p>
@@ -106,7 +103,7 @@ export default async function PortalPropietarioPage() {
               <CardBody className="text-center">
                 <p
                   className="text-xs font-medium tracking-wide uppercase"
-                  style={{ color: "var(--text-subtle)" }}
+                  style={{ color: "var(--text-muted)" }}
                 >
                   Ultima liquidacion
                 </p>
@@ -205,7 +202,7 @@ export default async function PortalPropietarioPage() {
                               {u.leaseEndDate ? (
                                 <p
                                   className="tnum text-xs"
-                                  style={{ color: "var(--text-subtle)" }}
+                                  style={{ color: "var(--text-muted)" }}
                                 >
                                   hasta {formatDate(u.leaseEndDate)}
                                 </p>
@@ -229,7 +226,7 @@ export default async function PortalPropietarioPage() {
                           ) : (
                             <span
                               className="text-xs"
-                              style={{ color: "var(--text-subtle)" }}
+                              style={{ color: "var(--text-muted)" }}
                             >
                               —
                             </span>
@@ -244,7 +241,7 @@ export default async function PortalPropietarioPage() {
                           ) : (
                             <span
                               className="text-xs"
-                              style={{ color: "var(--text-subtle)" }}
+                              style={{ color: "var(--text-muted)" }}
                             >
                               —
                             </span>
@@ -319,7 +316,7 @@ export default async function PortalPropietarioPage() {
                           </p>
                           <p
                             className="tnum text-xs"
-                            style={{ color: "var(--text-subtle)" }}
+                            style={{ color: "var(--text-muted)" }}
                           >
                             {s.number}
                           </p>
@@ -342,7 +339,7 @@ export default async function PortalPropietarioPage() {
                           ) : (
                             <span
                               className="text-xs"
-                              style={{ color: "var(--text-subtle)" }}
+                              style={{ color: "var(--text-muted)" }}
                             >
                               —
                             </span>
@@ -408,7 +405,7 @@ export default async function PortalPropietarioPage() {
                       <p className="text-[13px]">{r.title}</p>
                       <p
                         className="tnum text-xs"
-                        style={{ color: "var(--text-subtle)" }}
+                        style={{ color: "var(--text-muted)" }}
                       >
                         {r.number}
                       </p>
@@ -434,7 +431,7 @@ export default async function PortalPropietarioPage() {
                       ) : (
                         <span
                           className="text-xs"
-                          style={{ color: "var(--text-subtle)" }}
+                          style={{ color: "var(--text-muted)" }}
                         >
                           —
                         </span>
@@ -539,7 +536,7 @@ function ExpensasCard({
                         })}
                         <span
                           className="tnum ml-2 text-xs"
-                          style={{ color: "var(--text-subtle)" }}
+                          style={{ color: "var(--text-muted)" }}
                         >
                           {l.number}
                         </span>
@@ -563,7 +560,7 @@ function ExpensasCard({
               ) : (
                 <p
                   className="mt-2 text-xs"
-                  style={{ color: "var(--text-subtle)" }}
+                  style={{ color: "var(--text-muted)" }}
                 >
                   Todavia no hay liquidaciones emitidas.
                 </p>

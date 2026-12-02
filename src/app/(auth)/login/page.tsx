@@ -60,21 +60,23 @@ export default async function LoginPage({
             </p>
           ) : null}
 
-          <div
-            className="mt-8 rounded-lg border px-4 py-3 text-xs"
-            style={{
-              borderColor: "var(--border)",
-              background: "var(--surface-2)",
-              color: "var(--text-muted)",
-            }}
-          >
-            <p className="font-medium" style={{ color: "var(--text)" }}>
-              Cartera de demostracion
-            </p>
-            <p className="tnum mt-1.5">
-              admin@renta.ar · demo1234
-            </p>
-          </div>
+          {/* Solo en desarrollo: en una instalacion real esto seria publicar la
+              contrasena del administrador en la puerta de entrada. */}
+          {process.env.NODE_ENV !== "production" ? (
+            <div
+              className="mt-8 rounded-lg border px-4 py-3 text-xs"
+              style={{
+                borderColor: "var(--border)",
+                background: "var(--surface-2)",
+                color: "var(--text-muted)",
+              }}
+            >
+              <p className="font-medium" style={{ color: "var(--text)" }}>
+                Cartera de demostracion
+              </p>
+              <p className="tnum mt-1.5">admin@renta.ar · demo1234</p>
+            </div>
+          ) : null}
         </div>
       </div>
 

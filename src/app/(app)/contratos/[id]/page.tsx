@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Pencil, Printer, TrendingUp } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { PortalAccessSection } from "../../contactos/[id]/portal-access";
-import { getLease } from "@/lib/services/leases";
+import { getLease, isLiveLease } from "@/lib/services/leases";
 import { getOpenItems } from "@/lib/services/collections";
 import { computeAdjustment } from "@/lib/services/index-engine";
 import { formatMoney, formatRate, sumBy } from "@/lib/money";
@@ -119,10 +119,14 @@ export default async function ContratoPage({
                 </Badge>
               </span>
             ) : null}
-            <LinkButton href={`/contratos/${lease.id}/editar`} size="sm">
-              <Pencil size={13} />
-              Editar
-            </LinkButton>
+            {/* Un contrato rescindido o finalizado no se edita: la accion lo
+                rechaza, asi que tampoco se ofrece el boton. */}
+            {isLiveLease(lease.status) ? (
+              <LinkButton href={`/contratos/${lease.id}/editar`} size="sm">
+                <Pencil size={13} />
+                Editar
+              </LinkButton>
+            ) : null}
             <LinkButton href={`/estado-de-cuenta/${lease.id}`} size="sm" variant="ghost">
               <Printer size={13} />
               Estado de cuenta

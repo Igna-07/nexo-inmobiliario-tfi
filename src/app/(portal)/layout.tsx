@@ -34,7 +34,7 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
   const [org, contact] = await Promise.all([
     db.organization.findUnique({
       where: { id: session.orgId },
-      select: { name: true, phone: true, email: true },
+      select: { name: true, phone: true },
     }),
     db.contact.findFirst({
       where: { id: session.contactId, orgId: session.orgId },
@@ -52,7 +52,6 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
       <PortalHeader
         orgName={org.name}
         orgPhone={org.phone}
-        orgEmail={org.email}
         userName={contact.displayName}
         isOwner={session.role === "LANDLORD"}
       />

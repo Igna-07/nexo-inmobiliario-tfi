@@ -22,7 +22,13 @@ import {
   Tr,
   cn,
 } from "@/components/ui";
-import { MemberActiveToggle, MemberResetPassword, MemberRoleSelect, NewMemberForm } from "./member-controls";
+import {
+  MemberActiveToggle,
+  MemberProfileEdit,
+  MemberResetPassword,
+  MemberRoleSelect,
+  NewMemberForm,
+} from "./member-controls";
 
 export const metadata: Metadata = { title: "Equipo" };
 
@@ -223,6 +229,10 @@ export default async function EquipoPage({ searchParams }: PageProps<"/equipo">)
                 // Un MANAGER no administra a un ADMIN, y nadie se administra a
                 // si mismo (evita autobloqueos: desactivarse o sacarse un rol).
                 const canEditRow = canManage && !isSelf && !(session.role === "MANAGER" && u.role === "ADMIN");
+                // Nombre y email SI se corrigen en la propia cuenta: arreglarse
+                // el apellido no es un privilegio, y si no, un gerente queda con
+                // su nombre mal escrito para siempre.
+                const canEditProfile = canManage && !(session.role === "MANAGER" && u.role === "ADMIN");
                 return (
                   <Tr key={u.id}>
                     <Td className="font-medium">{u.fullName}</Td>
@@ -249,21 +259,34 @@ export default async function EquipoPage({ searchParams }: PageProps<"/equipo">)
                     </Td>
                     {canManage ? (
                       <Td>
-                        {canEditRow ? (
+                        {canEditRow || canEditProfile ? (
                           <div className="flex flex-col items-start gap-1.5">
-                            <MemberRoleSelect
-                              userId={u.id}
-                              role={u.role as UserRole}
-                              canGrantAdmin={canGrantAdmin}
-                            />
-                            <div className="flex flex-wrap gap-1.5">
-                              <MemberResetPassword userId={u.id} />
-                              <MemberActiveToggle userId={u.id} isActive={u.isActive} />
+                            {canEditRow ? (
+                              <MemberRoleSelect
+                                userId={u.id}
+                                role={u.role as UserRole}
+                                canGrantAdmin={canGrantAdmin}
+                              />
+                            ) : null}
+                            <div className="flex flex-wrap items-start gap-1.5">
+                              {canEditProfile ? (
+                                <MemberProfileEdit
+                                  userId={u.id}
+                                  fullName={u.fullName}
+                                  email={u.email}
+                                />
+                              ) : null}
+                              {canEditRow ? (
+                                <>
+                                  <MemberResetPassword userId={u.id} />
+                                  <MemberActiveToggle userId={u.id} isActive={u.isActive} />
+                                </>
+                              ) : null}
                             </div>
                           </div>
                         ) : (
                           <span className="text-xs" style={{ color: "var(--text-subtle)" }}>
-                            {isSelf ? "Tu cuenta" : "-"}
+                            -
                           </span>
                         )}
                       </Td>

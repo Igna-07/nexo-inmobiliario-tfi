@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { ageInDays, getRequest } from "@/lib/services/maintenance";
+import { ageInDays, canEditRequest, getRequest } from "@/lib/services/maintenance";
 import { formatMoney, sumBy } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
 import { maintenanceDisplay, priorityDisplay } from "@/lib/domain/display";
@@ -24,7 +24,7 @@ import {
   PageHeader,
   type Tone,
 } from "@/components/ui";
-import { StatusPanel, WorkOrderForm, WorkOrderRow } from "./panels";
+import { RequestEditPanel, StatusPanel, WorkOrderForm, WorkOrderRow } from "./panels";
 
 export const metadata: Metadata = { title: "Reclamo" };
 
@@ -44,12 +44,18 @@ export default async function ReclamoPage({
   const session = await requireStaff();
   const { id } = await params;
 
-  const [request, vendors] = await Promise.all([
+  const [request, vendors, units] = await Promise.all([
     getRequest(session.orgId, id),
     db.contact.findMany({
       where: { orgId: session.orgId, isVendor: true },
       select: { id: true, displayName: true },
       orderBy: { displayName: "asc" },
+    }),
+    // Para re-apuntar el reclamo a la unidad correcta.
+    db.unit.findMany({
+      where: { orgId: session.orgId, status: { not: "INACTIVE" } },
+      select: { id: true, label: true, property: { select: { name: true } } },
+      orderBy: [{ property: { name: "asc" } }, { label: "asc" }],
     }),
   ]);
 
@@ -65,6 +71,18 @@ export default async function ReclamoPage({
   const quoted = sumBy(request.workOrders, (w) => Number(w.quotedCents ?? BigInt(0)));
 
   const ageDays = ageInDays(request.openedAt, request.resolvedAt);
+
+  const unitOptions = units.map((u) => ({ id: u.id, label: `${u.property.name} · ${u.label}` }));
+  // La unidad del reclamo puede estar desactivada y no figurar en la lista: sin
+  // ella el select mostraria otra y guardar moveria el reclamo sin pedirlo.
+  if (request.unitId && !unitOptions.some((u) => u.id === request.unitId)) {
+    unitOptions.unshift({
+      id: request.unitId,
+      label: request.unit
+        ? `${request.unit.property.name} · ${request.unit.label}`
+        : "Unidad actual",
+    });
+  }
 
   // Ordenes que ya entraron en una liquidacion: no se pueden editar mas.
   const settledIds = new Set(
@@ -218,6 +236,20 @@ export default async function ReclamoPage({
 
         <div className="space-y-6">
           <StatusPanel requestId={request.id} status={request.status} />
+
+          <RequestEditPanel
+            requestId={request.id}
+            units={unitOptions}
+            current={{
+              title: request.title,
+              description: request.description ?? "",
+              unitId: request.unitId ?? "",
+              priority: request.priority,
+              costResponsibility: request.costResponsibility,
+            }}
+            editable={canEditRequest(request.status)}
+            canRepoint={settledIds.size === 0}
+          />
 
           <WorkOrderForm
             requestId={request.id}

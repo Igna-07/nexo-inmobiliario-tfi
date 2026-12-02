@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { parseAmount } from "@/lib/money";
 import { formatDate, fromDateInput, today } from "@/lib/dates";
 import { CURRENT_OWNERSHIP, SINCE_ALWAYS } from "@/lib/services/ownership";
+import { LIVE_LEASE_STATUSES, unitStatusError } from "@/lib/services/leases";
 import {
   propertySchema,
   readOwnershipRows,
@@ -192,6 +193,32 @@ async function persistUnit(
     return {
       error: `Ya existe una unidad "${data.label}" en este inmueble.`,
       fieldErrors: { label: "Identificacion repetida." },
+      values: keptValues(formData),
+    };
+  }
+
+  // --- El estado elegido no puede contradecir a los contratos --------------
+  //
+  // El estado se guardaba tal cual venia del formulario, sin mirar los
+  // contratos: marcar "Disponible" el 3B con un contrato vigente lo mostraba
+  // vacante en el tablero y lo ofrecia en el selector de contrato nuevo. El
+  // contrato se busca acotado a la organizacion: el unitId llega del form.
+  const liveLease = unitId
+    ? await db.lease.findFirst({
+        where: { unitId, orgId, status: { in: [...LIVE_LEASE_STATUSES] } },
+        select: { number: true },
+      })
+    : null;
+
+  const statusError = unitStatusError(
+    data.status,
+    liveLease !== null,
+    liveLease?.number,
+  );
+  if (statusError) {
+    return {
+      error: statusError,
+      fieldErrors: { status: "El estado no coincide con los contratos." },
       values: keptValues(formData),
     };
   }

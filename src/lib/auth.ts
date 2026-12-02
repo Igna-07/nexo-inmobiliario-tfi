@@ -10,6 +10,12 @@ import { verifyTotp } from "@/lib/totp";
 import { db } from "@/lib/db";
 import { burnTime, hashPassword, verifyPassword } from "@/lib/password";
 import { type UserRole, isStaffRole } from "@/lib/domain/enums";
+import {
+  PIN_LENGTH,
+  checkPin,
+  normalizeDigits,
+  normalizeDocument,
+} from "@/lib/pin";
 
 /**
  * Autenticacion por sesion firmada en cookie.
@@ -31,6 +37,12 @@ import { type UserRole, isStaffRole } from "@/lib/domain/enums";
 
 const COOKIE_NAME = "renta_session";
 const SESSION_DAYS = 7;
+/**
+ * La sesion abierta con PIN dura menos que la de contrasena: un PIN de 6
+ * digitos es comodo pero mas debil, y suele usarse en el celular que el
+ * inquilino presta o pierde. Un dia obliga a volver a escribirlo.
+ */
+const PIN_SESSION_DAYS = 1;
 
 function secret(): Uint8Array {
   const value = process.env.AUTH_SECRET;
@@ -62,13 +74,16 @@ export { hashPassword, verifyPassword };
 
 // --- Token -----------------------------------------------------------------
 
-export async function signSession(payload: SessionPayload): Promise<string> {
+export async function signSession(
+  payload: SessionPayload,
+  days: number = SESSION_DAYS,
+): Promise<string> {
   const { issuedAt: _ignored, ...claims } = payload;
   void _ignored;
   return new SignJWT({ ...claims })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime(`${SESSION_DAYS}d`)
+    .setExpirationTime(`${days}d`)
     .sign(secret());
 }
 
@@ -103,8 +118,12 @@ export async function verifySession(
 
 // --- Ciclo de vida de la sesion -------------------------------------------
 
-export async function createSession(payload: SessionPayload): Promise<void> {
-  const token = await signSession(payload);
+export async function createSession(
+  payload: SessionPayload,
+  opts: { days?: number } = {},
+): Promise<void> {
+  const days = opts.days ?? SESSION_DAYS;
+  const token = await signSession(payload, days);
   const store = await cookies();
 
   store.set(COOKIE_NAME, token, {
@@ -112,7 +131,7 @@ export async function createSession(payload: SessionPayload): Promise<void> {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: SESSION_DAYS * 24 * 60 * 60,
+    maxAge: days * 24 * 60 * 60,
   });
 }
 
@@ -139,7 +158,7 @@ export const getSession = cache(async (): Promise<SessionPayload | null> => {
   // cortar las sesiones abiertas. Una consulta por render (cache de React).
   const user = await db.user.findUnique({
     where: { id: session.userId },
-    select: { isActive: true, sessionsRevokedAt: true, role: true, orgId: true },
+    select: { isActive: true, sessionsRevokedAt: true, role: true, orgId: true, contactId: true },
   });
   if (!user || !user.isActive || user.orgId !== session.orgId) return null;
   if (
@@ -148,9 +167,12 @@ export const getSession = cache(async (): Promise<SessionPayload | null> => {
   ) {
     return null;
   }
-  // El rol es el de la base, no el del token: si a alguien le bajan el rol,
-  // pierde los permisos en el proximo pedido y no cuando vence la sesion.
-  return { ...session, role: user.role as UserRole };
+  // El rol y la ficha de contacto son los de la base, no los del token. El rol,
+  // para que bajarselo a alguien tenga efecto en el proximo pedido y no cuando
+  // vence la sesion. El contactId, porque es la identidad con la que el portal
+  // filtra contratos, cuotas y recibos: si se corrige a que persona apunta un
+  // usuario, la sesion abierta no puede seguir mostrando los datos del anterior.
+  return { ...session, role: user.role as UserRole, contactId: user.contactId };
 });
 
 /**
@@ -384,4 +406,191 @@ export async function login(
   });
 
   return { ok: true, session };
+}
+
+// --- Ingreso con PIN (portal) ----------------------------------------------
+
+/**
+ * Ingreso de inquilinos y propietarios con DOCUMENTO + PIN desde una sola
+ * pantalla.
+ *
+ * Por que documento y no solo PIN: ver `src/lib/pin.ts`. En resumen, un PIN
+ * suelto hace que cada intento al azar entre en la cuenta de cualquiera; con
+ * el documento, cada intento apunta a una sola persona y el limite por
+ * documento lo corta.
+ *
+ * LIMITES DELIBERADOS (los tres juntos, no uno):
+ *   - por documento: frena probar muchos PIN contra una persona;
+ *   - por IP: frena probar un PIN contra muchas personas desde un lugar;
+ *   - por organizacion: es el unico que ve el ataque repartido entre IP, y
+ *     deja rastro en la bitacora para que alguien lo mire.
+ *
+ * El equipo nunca ve el PIN de nadie: se guarda hasheado y, si se pierde, se
+ * genera uno nuevo.
+ */
+export async function loginWithPin(
+  documentRaw: string,
+  pinRaw: string,
+  ip: string,
+): Promise<LoginResult & { mustChangePin?: boolean }> {
+  const GENERIC = "Documento o PIN incorrectos.";
+
+  const document = normalizeDocument(documentRaw);
+  const pin = normalizeDigits(pinRaw);
+
+  if (!document || pin.length !== PIN_LENGTH) {
+    await burnTime(pin);
+    return { ok: false, error: GENERIC };
+  }
+
+  // Limite por documento y por IP. El de la organizacion se evalua abajo, una
+  // vez que se sabe a que inmobiliaria pertenece el documento.
+  const perDoc = await hit(`pin:doc:${document}`, 5, 15 * 60);
+  if (!perDoc.allowed) return { ok: false, error: retryMessage(perDoc.retryAfterSeconds) };
+  const perIp = await hit(`pin:ip:${ip}`, 20, 15 * 60);
+  if (!perIp.allowed) return { ok: false, error: retryMessage(perIp.retryAfterSeconds) };
+
+  /**
+   * Solo usuarios de portal con PIN cargado. Un PIN nunca abre una cuenta del
+   * equipo: seis digitos no pueden ser el camino a un administrador.
+   *
+   * El documento se compara sin puntos ni guiones en memoria porque en la base
+   * convive "20123456789" con "20-12345678-9" segun como se haya cargado.
+   *
+   * ponytail: trae los usuarios de portal con PIN (cientos, no miles) y filtra
+   * aca. Con carteras muy grandes, guardar el documento normalizado en una
+   * columna indexada.
+   */
+  const candidates = await db.user.findMany({
+    where: {
+      isActive: true,
+      pinHash: { not: null },
+      role: { in: ["TENANT", "LANDLORD"] },
+      contact: { docNumber: { not: null } },
+    },
+    select: {
+      id: true,
+      orgId: true,
+      email: true,
+      fullName: true,
+      role: true,
+      contactId: true,
+      pinHash: true,
+      pinMustChange: true,
+      contact: { select: { docNumber: true } },
+    },
+  });
+
+  const matching = candidates.filter(
+    (u) => normalizeDigits(u.contact?.docNumber ?? "") === document,
+  );
+
+  if (matching.length === 0) {
+    // Mismo tiempo de respuesta que un PIN equivocado: el mensaje no delata
+    // si ese documento existe en la cartera.
+    await burnTime(pin);
+    return { ok: false, error: GENERIC };
+  }
+
+  const verified: typeof matching = [];
+  for (const user of matching) {
+    if (user.pinHash && (await verifyPassword(pin, user.pinHash))) verified.push(user);
+  }
+
+  // Dos personas con el mismo documento Y el mismo PIN en dos inmobiliarias
+  // distintas: no se puede saber a cual entrar, asi que no se entra a ninguna.
+  if (verified.length !== 1) {
+    const user = matching[0]!;
+    await db.auditLog.create({
+      data: {
+        orgId: user.orgId,
+        action: "LOGIN",
+        entityType: "PIN",
+        entityId: null,
+        changes: JSON.stringify({ resultado: verified.length === 0 ? "pin-incorrecto" : "ambiguo" }),
+        ipAddress: ip,
+      },
+    });
+    const perOrg = await hit(`pin:org:${user.orgId}`, 100, 15 * 60);
+    if (!perOrg.allowed) {
+      await db.notification.create({
+        data: {
+          orgId: user.orgId,
+          kind: "SYSTEM",
+          title: "Muchos intentos fallidos de ingreso al portal",
+          body: "Se probaron mas de 100 PIN equivocados en 15 minutos. Puede ser alguien probando PIN al azar.",
+          link: "/inquilinos",
+          severity: "WARN",
+        },
+      });
+    }
+    return { ok: false, error: GENERIC };
+  }
+
+  const user = verified[0]!;
+
+  const session: SessionPayload = {
+    userId: user.id,
+    orgId: user.orgId,
+    role: user.role as UserRole,
+    email: user.email,
+    fullName: user.fullName,
+    contactId: user.contactId,
+  };
+
+  await createSession(session, { days: PIN_SESSION_DAYS });
+  await Promise.all([
+    db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } }),
+    db.auditLog.create({
+      data: {
+        orgId: user.orgId,
+        userId: user.id,
+        action: "LOGIN",
+        entityType: "PIN",
+        entityId: user.id,
+        changes: JSON.stringify({ resultado: "ok" }),
+        ipAddress: ip,
+      },
+    }),
+  ]);
+
+  return { ok: true, session, mustChangePin: user.pinMustChange };
+}
+
+/**
+ * Cambia el PIN del usuario de la sesion. Lo usa el inquilino desde el portal;
+ * el equipo nunca elige el PIN de nadie, solo genera uno al azar.
+ */
+export async function changeOwnPin(
+  currentPin: string,
+  newPin: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const session = await requireSession();
+
+  const limit = await hit(`pin-change:${session.userId}`, 10, 15 * 60);
+  if (!limit.allowed) return { ok: false, error: retryMessage(limit.retryAfterSeconds) };
+
+  const user = await db.user.findUniqueOrThrow({
+    where: { id: session.userId },
+    select: { pinHash: true },
+  });
+  if (!user.pinHash) return { ok: false, error: "Tu cuenta todavia no tiene PIN." };
+
+  if (!(await verifyPassword(normalizeDigits(currentPin), user.pinHash))) {
+    return { ok: false, error: "El PIN actual no es correcto." };
+  }
+
+  const checked = checkPin(newPin);
+  if (!checked.ok) return { ok: false, error: checked.error };
+
+  await db.user.update({
+    where: { id: session.userId },
+    data: {
+      pinHash: await hashPassword(checked.pin),
+      pinSetAt: new Date(),
+      pinMustChange: false,
+    },
+  });
+
+  return { ok: true };
 }

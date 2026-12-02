@@ -55,6 +55,47 @@ export const OPEN_STATUSES = [
   "ON_HOLD",
 ] as const;
 
+/** Un reclamo se corrige mientras siga abierto; cerrado es historia. */
+export function canEditRequest(status: string): boolean {
+  return (OPEN_STATUSES as readonly string[]).includes(status);
+}
+
+/**
+ * Por que un reclamo no siempre se puede corregir.
+ *
+ * Dos reglas, y las dos son de plata o de historia:
+ *   - cerrado o cancelado no se edita: lo que se rindio al propietario quedo
+ *     atado a ese reclamo tal como estaba. Se reabre cambiandole el estado.
+ *   - no se cambia de unidad si alguna de sus ordenes ya se desconto en una
+ *     liquidacion vigente: mover el reclamo moveria un gasto YA rendido a otra
+ *     propiedad, y el propietario anterior se queda con un descuento que no
+ *     corresponde a nada. Mismo criterio que `updateWorkOrderAction`.
+ *
+ * Devuelve el motivo del rechazo, o null si el cambio se puede guardar.
+ */
+export function requestEditBlock(params: {
+  status: string;
+  /** El formulario apunta a otra unidad que la actual. */
+  changingUnit: boolean;
+  /** Ordenes del reclamo ya incluidas en una liquidacion no anulada. */
+  settledOrderCount: number;
+}): string | null {
+  if (!canEditRequest(params.status)) {
+    return (
+      "Este reclamo ya esta cerrado: para corregirlo volvelo a un estado " +
+      "abierto desde el panel de estado."
+    );
+  }
+  if (params.changingUnit && params.settledOrderCount > 0) {
+    return (
+      "Una orden de este reclamo ya fue descontada en una liquidacion al " +
+      "propietario. Cambiarlo de unidad moveria plata ya rendida: hay que " +
+      "anular esa liquidacion primero."
+    );
+  }
+  return null;
+}
+
 export async function listRequests(
   orgId: string,
   filters: MaintenanceFilters = {},

@@ -125,6 +125,14 @@ model User {
   totpSecretEncrypted String?
   totpEnabledAt       DateTime?
 
+  /// PIN del portal (hash bcrypt). Los inquilinos y propietarios entran con
+  /// documento + PIN desde una sola pantalla; el equipo lo genera y se lo pasa.
+  /// Es un segundo camino de ingreso, no reemplaza la contrasena.
+  pinHash       String?
+  pinSetAt      DateTime?
+  /// El PIN lo genero el equipo: se le pide al usuario que lo cambie.
+  pinMustChange Boolean   @default(false)
+
   /// Si el usuario es un inquilino o propietario, apunta a su ficha de contacto.
   contactId String? @unique
 
@@ -267,7 +275,9 @@ model Unit {
   orgId      String
   propertyId String
 
-  /// "PB A", "3B", "Lote 12". Unico dentro de la propiedad.
+  /// Como se nombra la unidad en la propiedad: "3 B", "PB Local", "Lote 12".
+  /// Se arma solo con piso + numero, pero se puede escribir a mano (un lote o
+  /// una casa no tienen piso). Unico dentro de la propiedad.
   label  String
   /// AVAILABLE | OCCUPIED | RESERVED | MAINTENANCE | INACTIVE
   status String @default("AVAILABLE")
@@ -279,7 +289,11 @@ model Unit {
   bathrooms     Int?
   areaTotalM2   Float?
   areaCoveredM2 Float?
+  /// Piso: "PB", "1", "12", "Subsuelo". Texto porque en Argentina hay PB,
+  /// entrepisos y subsuelos, y un numero no los representa.
   floor         String?
+  /// Departamento dentro del piso: "A", "B", "3". Junto con floor forma label.
+  number        String?
   hasGarage     Boolean @default(false)
   furnished     Boolean @default(false)
   petsAllowed   Boolean @default(false)
@@ -307,6 +321,8 @@ model Unit {
   leads       Lead[]
   listings    Listing[]
 
+  /// Dos unidades con el mismo nombre en el mismo edificio son un error de
+  /// carga: el contrato terminaria apuntando al departamento equivocado.
   @@unique([propertyId, label])
   @@index([orgId, status])
 }
@@ -415,8 +431,8 @@ model Lease {
   settlementLines  SettlementLine[]
 
   @@unique([orgId, number])
+  @@index([unitId, status])
   @@index([orgId, status])
-  @@index([unitId])
   @@index([orgId, endDate])
 }
 
@@ -753,7 +769,9 @@ model SettlementLine {
   lease      Lease?             @relation(fields: [leaseId], references: [id], onDelete: SetNull)
   payment    Payment?           @relation(fields: [paymentId], references: [id], onDelete: SetNull)
   allocation PaymentAllocation? @relation(fields: [allocationId], references: [id], onDelete: SetNull)
-  workOrder  WorkOrder?         @relation(fields: [workOrderId], references: [id], onDelete: SetNull)
+  /// Restrict y no SetNull: si se borrara la orden, el renglon perderia el
+  /// vinculo que impide volver a descontarle la misma reparacion al propietario.
+  workOrder  WorkOrder?         @relation(fields: [workOrderId], references: [id], onDelete: Restrict)
 
   @@index([settlementId])
   @@index([workOrderId])
@@ -860,7 +878,9 @@ model MaintenanceRequest {
 
   org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   property Property?    @relation(fields: [propertyId], references: [id], onDelete: SetNull)
-  unit     Unit?        @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  /// Restrict: un reclamo sin unidad deja de poder liquidarse al propietario y
+  /// la reparacion se pierde en silencio. La unidad no se borra, se desactiva.
+  unit     Unit?        @relation(fields: [unitId], references: [id], onDelete: Restrict)
 
   workOrders WorkOrder[]
   documents  Document[]

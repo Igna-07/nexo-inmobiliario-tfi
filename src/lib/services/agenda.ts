@@ -38,6 +38,38 @@ export function toArgWallClock(date: Date): Date {
   return new Date(date.getTime() + ARG_UTC_OFFSET_HOURS * 3_600_000);
 }
 
+/**
+ * El valor para un <input type="datetime-local"> ya cargado: "2026-03-10T14:30"
+ * en hora de Argentina. Es la vuelta exacta de `fromArgDateTimeLocal`, y se
+ * calcula en el servidor porque el navegador del operador puede estar en otro
+ * huso (el formulario de edicion recibe el string, no la fecha).
+ */
+export function toArgDateTimeLocal(date: Date): string {
+  const d = toArgWallClock(date);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}
+
+/**
+ * Por que una actividad hecha no se borra.
+ *
+ * Mismo criterio que `deleteContactAction`: se borra lo que no significa nada
+ * como historia. Una actividad pendiente es un plan (una visita que se cae, un
+ * asunto cargado por error) y borrarla no pierde informacion. Una actividad ya
+ * hecha es el registro de algo que paso: queda en la bitacora del prospecto o
+ * del contacto, y el camino para corregirla es Deshacer y despues editarla o
+ * eliminarla.
+ *
+ * Devuelve el motivo del rechazo, o null si se puede borrar.
+ */
+export function activityDeleteBlock(activity: { doneAt: Date | null }): string | null {
+  if (!activity.doneAt) return null;
+  return (
+    "Esta actividad ya figura como hecha y es parte de la historia del prospecto. " +
+    "Si la marcaste por error, usa Deshacer y recien ahi eliminala."
+  );
+}
+
 /** "10/03 14:30", en hora de Argentina. */
 export function formatArgDateTime(date: Date): string {
   const d = toArgWallClock(date);
@@ -171,6 +203,32 @@ export async function listAgenda(
   }
 
   return buckets;
+}
+
+/**
+ * Las ultimas actividades marcadas como hechas, para poder deshacer o corregir
+ * una que se cerro por error. Sin baldes: ya no hay urgencia que ordenar.
+ */
+export async function listDoneAgenda(
+  orgId: string,
+  filters: AgendaFilters = {},
+): Promise<AgendaItem[]> {
+  const where: Record<string, unknown> = {
+    orgId,
+    dueAt: { not: null },
+    doneAt: { not: null },
+  };
+  if (filters.kind && filters.kind !== "todos") where.kind = filters.kind;
+  if (filters.userId && filters.userId !== "todos") where.userId = filters.userId;
+
+  const activities = await db.activity.findMany({
+    where,
+    select: AGENDA_SELECT,
+    orderBy: { doneAt: "desc" },
+    take: 100,
+  });
+
+  return activities.map(toItem);
 }
 
 /** Responsables entre los que elegir: el equipo interno de la organizacion. */

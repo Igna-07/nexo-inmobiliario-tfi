@@ -2,12 +2,24 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { FINANCE_ROLES } from "@/lib/domain/enums";
-import { importBcraSeries } from "@/lib/services/index-import";
+import {
+  countAdjustmentsUsingValue,
+  deleteIndexValue,
+  findIndexValue,
+  importBcraSeries,
+  upsertIndexValue,
+} from "@/lib/services/index-import";
 import { computeAdjustment } from "@/lib/services/index-engine";
 import { formatMoney, parseAmount } from "@/lib/money";
-import { fromDateInput } from "@/lib/dates";
+import { formatDate, fromDateInput, today } from "@/lib/dates";
 import { INDEX_KINDS, type IndexKind } from "@/lib/domain/enums";
+import {
+  duplicateMessage,
+  formatIndexValue,
+  parseIndexValueDraft,
+} from "./value-rules";
 
 export interface ActionState {
   ok?: boolean;
@@ -154,4 +166,158 @@ export async function calculateAdjustmentAction(
           : "No se pudo calcular el ajuste.",
     };
   }
+}
+
+// ---------------------------------------------------------------------------
+//  CARGA MANUAL, CORRECCION Y BAJA DE VALORES
+// ---------------------------------------------------------------------------
+
+export interface ValueFormState extends ActionState {
+  /** Hay un valor para esa fecha: el formulario tiene que ofrecer sobrescribir. */
+  needsOverwrite?: boolean;
+  /** El valor lo usaron ajustes ya aplicados: pide una segunda confirmacion. */
+  needsAck?: boolean;
+  /** Fila cuyo borrado quedo pendiente de confirmacion. */
+  pendingDeleteId?: string;
+}
+
+/** El pais de la organizacion: la serie se guarda por pais, no por inmobiliaria. */
+async function sessionCountryCode(orgId: string): Promise<string> {
+  const org = await db.organization.findUnique({
+    where: { id: orgId },
+    select: { countryCode: true },
+  });
+  return org?.countryCode ?? "AR";
+}
+
+/**
+ * Carga o corrige un valor de indice a mano.
+ *
+ * Es la unica via para el IPC, el CER y el CVS: el INDEC publica el IPC como un
+ * numero en una pagina y no tiene una API como la del BCRA, asi que sin este
+ * formulario un contrato pactado en IPC no se podia ajustar nunca.
+ *
+ * Dos frenos antes de tocar un valor que ya existe:
+ *   1. hay que marcar "sobrescribir" (si no, se devuelve el valor actual);
+ *   2. si ese valor ya lo usaron ajustes aplicados, hay que confirmar de nuevo.
+ * Nada se recalcula solo: los ajustes ya aplicados quedan como estan, y el
+ * aviso dice cuantos son para que alguien los revise a mano.
+ */
+export async function saveIndexValueAction(
+  _prev: ValueFormState,
+  formData: FormData,
+): Promise<ValueFormState> {
+  const session = await requireRole(...FINANCE_ROLES);
+  const countryCode = await sessionCountryCode(session.orgId);
+
+  const parsed = parseIndexValueDraft(
+    {
+      kind: String(formData.get("kind") ?? ""),
+      date: String(formData.get("date") ?? ""),
+      value: String(formData.get("value") ?? ""),
+    },
+    today(),
+  );
+  if ("error" in parsed) return { error: parsed.error };
+
+  const { kind, date, value } = parsed.draft;
+  const overwrite = formData.get("overwrite") != null;
+  const ack = formData.get("ack") != null;
+  const sourceRaw = String(formData.get("source") ?? "").trim();
+
+  const existing = await findIndexValue({ kind, date, countryCode });
+
+  if (existing && !overwrite) {
+    return {
+      error: duplicateMessage(kind, date, existing.value),
+      needsOverwrite: true,
+    };
+  }
+
+  let used = 0;
+  if (existing && existing.value !== value) {
+    used = await countAdjustmentsUsingValue({ kind, value: existing.value });
+    if (used > 0 && !ack) {
+      return {
+        error: `Cuidado: ${used} ajuste(s) ya aplicados usaron el valor ${formatIndexValue(existing.value)} de ${kind} del ${formatDate(date)}. Cambiarlo no los recalcula ni corrige los alquileres que salieron de ahi. Confirma abajo si igual queres corregir la serie.`,
+        needsOverwrite: true,
+        needsAck: true,
+      };
+    }
+  }
+
+  const { created } = await upsertIndexValue({
+    kind,
+    date,
+    value,
+    countryCode,
+    source: sourceRaw || (existing ? "Correccion manual" : "Carga manual"),
+  });
+
+  revalidatePath("/indices");
+  revalidatePath("/tablero");
+
+  const base = created
+    ? `${kind} del ${formatDate(date)}: ${formatIndexValue(value)} cargado.`
+    : `${kind} del ${formatDate(date)}: corregido a ${formatIndexValue(value)}.`;
+
+  return {
+    ok: true,
+    message:
+      used > 0
+        ? `${base} Quedan ${used} ajuste(s) aplicados con el valor anterior: no se recalculo ninguno, revisalos a mano.`
+        : base,
+  };
+}
+
+/**
+ * Borra un valor de la serie. Siempre en dos pasos.
+ *
+ * El primer toque no borra: devuelve que se va a borrar y cuantos ajustes
+ * aplicados usaron ese valor. Un valor de indice es el divisor de un ajuste de
+ * alquiler, y borrarlo puede dejar un contrato sin poder ajustarse (el motor
+ * cae al valor anterior, o falla si no hay).
+ */
+export async function deleteIndexValueAction(
+  _prev: ValueFormState,
+  formData: FormData,
+): Promise<ValueFormState> {
+  const session = await requireRole(...FINANCE_ROLES);
+  const countryCode = await sessionCountryCode(session.orgId);
+
+  const id = String(formData.get("id") ?? "");
+  if (!id) return { error: "Falta el valor a borrar." };
+
+  const row = await db.indexValue.findFirst({
+    where: { id, countryCode },
+    select: { kind: true, date: true, value: true },
+  });
+  if (!row) return { error: "Ese valor ya no existe." };
+
+  const kind = row.kind as IndexKind;
+
+  if (formData.get("ack") == null) {
+    const used = await countAdjustmentsUsingValue({ kind, value: row.value });
+    return {
+      error:
+        `Vas a borrar ${kind} del ${formatDate(row.date)} (${formatIndexValue(row.value)}). ` +
+        (used > 0
+          ? `OJO: ${used} ajuste(s) ya aplicados usaron este valor y no se van a recalcular. `
+          : "Ningun ajuste aplicado lo usa. ") +
+        "Toca de nuevo para confirmar.",
+      needsAck: true,
+      pendingDeleteId: id,
+    };
+  }
+
+  const deleted = await deleteIndexValue(id, countryCode);
+  if (!deleted) return { error: "Ese valor ya no existe." };
+
+  revalidatePath("/indices");
+  revalidatePath("/tablero");
+
+  return {
+    ok: true,
+    message: `${kind} del ${formatDate(row.date)} borrado.`,
+  };
 }
