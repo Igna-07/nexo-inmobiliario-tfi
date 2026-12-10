@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Nexo Inquilinos",
+    "slug": "nexo-inquilinos",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": ["expo-secure-store"],
+    "ios": { "supportsTablet": false, "bundleIdentifier": "ar.nexo.inquilinos" },
+    "android": { "package": "ar.nexo.inquilinos" }
+  }
+}

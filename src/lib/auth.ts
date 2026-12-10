@@ -151,11 +151,16 @@ export const getSession = cache(async (): Promise<SessionPayload | null> => {
   const token = store.get(COOKIE_NAME)?.value;
   if (!token) return null;
   const session = await verifySession(token);
-  if (!session) return null;
+  return session ? checkSession(session) : null;
+});
 
-  // La firma prueba que el token lo emitimos nosotros, no que el usuario siga
-  // habilitado: un acceso desactivado o una contrasena restablecida tienen que
-  // cortar las sesiones abiertas. Una consulta por render (cache de React).
+/**
+ * La firma prueba que el token lo emitimos nosotros, no que el usuario siga
+ * habilitado: un acceso desactivado o una contrasena restablecida tienen que
+ * cortar las sesiones abiertas. Compartido por la cookie (web) y el token
+ * Bearer (app movil).
+ */
+async function checkSession(session: SessionPayload): Promise<SessionPayload | null> {
   const user = await db.user.findUnique({
     where: { id: session.userId },
     select: { isActive: true, sessionsRevokedAt: true, role: true, orgId: true, contactId: true },
@@ -173,7 +178,19 @@ export const getSession = cache(async (): Promise<SessionPayload | null> => {
   // filtra contratos, cuotas y recibos: si se corrige a que persona apunta un
   // usuario, la sesion abierta no puede seguir mostrando los datos del anterior.
   return { ...session, role: user.role as UserRole, contactId: user.contactId };
-});
+}
+
+/**
+ * Sesion de la app movil: el token viaja en `Authorization: Bearer <token>`
+ * (una app nativa no maneja cookies). Mismas verificaciones que la web.
+ */
+export async function getBearerSession(req: Request): Promise<SessionPayload | null> {
+  const header = req.headers.get("authorization") ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (!token) return null;
+  const session = await verifySession(token);
+  return session ? checkSession(session) : null;
+}
 
 /**
  * Instante de revocacion, truncado al segundo porque `iat` del token viene en
@@ -432,7 +449,8 @@ export async function loginWithPin(
   documentRaw: string,
   pinRaw: string,
   ip: string,
-): Promise<LoginResult & { mustChangePin?: boolean }> {
+  opts: { cookie?: boolean } = {},
+): Promise<LoginResult & { mustChangePin?: boolean; token?: string }> {
   const GENERIC = "Documento o PIN incorrectos.";
 
   const document = normalizeDocument(documentRaw);
@@ -538,7 +556,10 @@ export async function loginWithPin(
     contactId: user.contactId,
   };
 
-  await createSession(session, { days: PIN_SESSION_DAYS });
+  // La app movil no usa cookies: recibe el token y lo manda como Bearer.
+  let token: string | undefined;
+  if (opts.cookie === false) token = await signSession(session, PIN_SESSION_DAYS);
+  else await createSession(session, { days: PIN_SESSION_DAYS });
   await Promise.all([
     db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } }),
     db.auditLog.create({
@@ -554,7 +575,7 @@ export async function loginWithPin(
     }),
   ]);
 
-  return { ok: true, session, mustChangePin: user.pinMustChange };
+  return { ok: true, session, mustChangePin: user.pinMustChange, token };
 }
 
 /**
