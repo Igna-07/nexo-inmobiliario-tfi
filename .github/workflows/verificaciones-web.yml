@@ -1,0 +1,65 @@
+name: Verificaciones web
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck, lint y tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/nexo_ci?sslmode=disable
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: nexo_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nexo_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    steps:
+      - name: Obtener el código
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Generar tipos de Prisma y Next.js
+        run: |
+          npm run db:generate
+          npm exec -- next typegen
+
+      - name: Comprobar tipos
+        run: npm run typecheck
+
+      - name: Ejecutar ESLint
+        run: npm run lint
+
+      - name: Preparar la base de pruebas
+        run: |
+          npm exec -- prisma migrate deploy
+          npm run db:seed
+
+      - name: Ejecutar las pruebas
+        run: npm test
