@@ -1,4 +1,4 @@
-import { formatNumber } from "@/lib/money";
+import { formatNumber } from "@/shared/utils/money";
 
 /** Convierte el JSON de adicionales fijos en el texto del textarea, para precargar la edicion. */
 export function extrasToLines(raw: string | null | undefined): string {

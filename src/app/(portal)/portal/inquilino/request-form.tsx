@@ -2,8 +2,8 @@
 
 import { useActionState, useState } from "react";
 import { Wrench } from "lucide-react";
-import { Alert, Button, Field, Input, Select, inputClasses } from "@/components/ui";
-import { openRequestAction, type RequestState } from "./actions";
+import { Alert, Button, Field, Input, Select, inputClasses } from "@/frontend/components/ui";
+import { openRequestAction, type RequestState } from "@/backend/actions/portal-inquilino";
 
 /**
  * Reportar un problema desde el portal. Arranca cerrado (un boton) para no

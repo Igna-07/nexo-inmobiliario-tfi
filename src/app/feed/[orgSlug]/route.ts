@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { listPublicActiveListings } from "@/lib/services/listings";
-import { LISTING_OPERATION_LABELS, UNIT_KIND_LABELS, type ListingOperation, type UnitKind } from "@/lib/domain/enums";
+import { listPublicActiveListings } from "@/backend/services/sales/listings";
+import { LISTING_OPERATION_LABELS, UNIT_KIND_LABELS, type ListingOperation, type UnitKind } from "@/shared/domain/enums";
 
 /**
  * Feed XML de publicaciones activas, para que un portal (Zonaprop, Argenprop,

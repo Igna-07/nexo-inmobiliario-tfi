@@ -3,8 +3,8 @@
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { PlayCircle } from "lucide-react";
-import { Alert, Button, Field, Input } from "@/components/ui";
-import { issuePayslipAction, type ActionState } from "../../../../actions";
+import { Alert, Button, Field, Input } from "@/frontend/components/ui";
+import { issuePayslipAction, type ActionState } from "@/backend/actions/consorcios";
 
 /** Boton de emision del recibo previsualizado, con las contribuciones del empleador. */
 export function IssuePayslipForm({

@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { requirePageRole } from "@/lib/auth";
-import { STAFF_ROLES } from "@/lib/domain/enums";
-import { db } from "@/lib/db";
-import { formatMoney, toCents } from "@/lib/money";
-import { formatDate, formatDateLong, formatPeriod } from "@/lib/dates";
-import { seniorityYears, type PayslipLine } from "@/lib/services/payroll";
+import { requirePageRole } from "@/backend/auth/auth";
+import { STAFF_ROLES } from "@/shared/domain/enums";
+import { db } from "@/backend/database/db";
+import { formatMoney, toCents } from "@/shared/utils/money";
+import { formatDate, formatDateLong, formatPeriod } from "@/shared/utils/dates";
+import { seniorityYears, type PayslipLine } from "@/backend/services/consortium/payroll";
 import {
   DocumentBlock,
   DocumentCell,
@@ -15,7 +15,7 @@ import {
   DocumentTable,
   DocumentTotal,
   PrintBar,
-} from "@/components/print";
+} from "@/frontend/components/print/print";
 
 export const metadata: Metadata = { title: "Recibo de haberes" };
 

@@ -1,6 +1,6 @@
-import { getSession } from "@/lib/auth";
-import { isStaffRole } from "@/lib/domain/enums";
-import { globalSearch } from "@/lib/services/search";
+import { getSession } from "@/backend/auth/auth";
+import { isStaffRole } from "@/shared/domain/enums";
+import { globalSearch } from "@/backend/services/system/search";
 
 /** Busqueda global del panel. Solo personal: el portal no busca en la cartera. */
 export async function GET(request: Request) {

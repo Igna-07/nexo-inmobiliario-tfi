@@ -2,8 +2,8 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { Alert, Button } from "@/components/ui";
-import { payOnlineAction, type PayState } from "./actions";
+import { Alert, Button } from "@/frontend/components/ui";
+import { payOnlineAction, type PayState } from "@/backend/actions/portal-inquilino";
 
 /**
  * Boton de pago online.

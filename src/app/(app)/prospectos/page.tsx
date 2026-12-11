@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus, Search, Target } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { FUNNEL, getFunnel, listLeads } from "@/lib/services/crm";
-import { formatMoney } from "@/lib/money";
-import { formatDate } from "@/lib/dates";
-import { leadDisplay } from "@/lib/domain/display";
+import { requireStaff } from "@/backend/auth/auth";
+import { FUNNEL, getFunnel, listLeads } from "@/backend/services/sales/crm";
+import { formatMoney } from "@/shared/utils/money";
+import { formatDate } from "@/shared/utils/dates";
+import { leadDisplay } from "@/frontend/utils/display";
 import {
   LEAD_SOURCES,
   LEAD_SOURCE_LABELS,
   LEAD_STATUS_LABELS,
   type LeadSource,
-} from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
 import {
   Badge,
   Card,
@@ -27,7 +27,7 @@ import {
   Th,
   Tr,
   cn,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import { LeadsBoard } from "./leads-board";
 
 export const metadata: Metadata = { title: "Prospectos" };

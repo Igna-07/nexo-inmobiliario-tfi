@@ -1,16 +1,16 @@
 import Link from "next/link";
-import { getJournalEntries, type JournalEntryRow } from "@/lib/services/accounting";
-import { db } from "@/lib/db";
-import { formatMoney } from "@/lib/money";
-import { formatDate } from "@/lib/dates";
+import { getJournalEntries, type JournalEntryRow } from "@/backend/services/finance/accounting";
+import { db } from "@/backend/database/db";
+import { formatMoney } from "@/shared/utils/money";
+import { formatDate } from "@/shared/utils/dates";
 import {
   JOURNAL_SOURCE_TYPE_LABELS,
   JOURNAL_ENTRY_STATUS_LABELS,
   type JournalSourceType,
   type JournalEntryStatus,
   type UserRole,
-} from "@/lib/domain/enums";
-import { Badge, Card, CardHeader, EmptyState, LinkButton } from "@/components/ui";
+} from "@/shared/domain/enums";
+import { Badge, Card, CardHeader, EmptyState, LinkButton } from "@/frontend/components/ui";
 import { VoidEntryForm } from "./void-entry-form";
 
 type SearchParams = Record<string, string | string[] | undefined>;

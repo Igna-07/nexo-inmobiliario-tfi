@@ -1,8 +1,8 @@
 import "dotenv/config";
-import { db } from "@/lib/db";
-import { nextNumber } from "@/lib/services/numbering";
-import { fromUnits } from "@/lib/money";
-import { addDays, today } from "@/lib/dates";
+import { db } from "@/backend/database/db";
+import { nextNumber } from "@/backend/services/organization/numbering";
+import { fromUnits } from "@/shared/utils/money";
+import { addDays, today } from "@/shared/utils/dates";
 
 /**
  * Datos de demostracion del modulo comercial: publicaciones, prospectos con

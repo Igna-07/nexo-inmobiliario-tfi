@@ -37,35 +37,60 @@ Resumen: las del servidor en `.env` (nunca se sube a git); las de cada inmobilia
 ## Estructura
 
 ```
-prisma/
-  schema.prisma          modelo de datos (comentado)
-  migrations/            una carpeta por cambio de esquema
 src/
-  app/
+  app/                   PANTALLAS Y RUTAS (Next.js: cada carpeta es una URL)
     (app)/               panel interno: un módulo por carpeta (prospectos, conversaciones, contratos...)
     (portal)/            portal del inquilino y del propietario
     (print)/             comprobantes imprimibles (recibos, liquidaciones, contratos)
     (auth)/              ingreso, verificación en dos pasos, registro
     p/[orgSlug]/         sitio público con el catálogo
     feed/[orgSlug]/      feed XML para portales inmobiliarios
-    api/                 webhooks (WhatsApp, Mercado Pago), corrida diaria, búsqueda, calendario
-  components/            piezas de interfaz compartidas (ui.tsx, barra lateral, buscador)
-  lib/
-    services/            reglas de negocio: un archivo por área (deals, billing, settlements, inbox...)
-    domain/              enumeraciones, etiquetas y permisos por rol
+    api/                 puntos de entrada HTTP: app móvil, webhooks, corrida diaria, búsqueda
+  backend/               SERVIDOR
+    actions/             acciones que llaman los formularios, un archivo por módulo
+    auth/                sesión, roles, contraseñas, PIN, dos pasos, cifrado, límite de intentos
+    database/            conexión a PostgreSQL y cliente Prisma generado
     integrations/        WhatsApp, Mercado Pago, email, OpenAI (clientes HTTP)
-    auth.ts, crypto.ts, db.ts, money.ts, dates.ts ...
+    services/            reglas de negocio, por área:
+      properties/        cartera, titularidad, mantenimiento
+      rentals/           contratos, inquilinos, portal, índices de ajuste, riesgo
+      finance/           cuotas, cobranzas, liquidaciones, contabilidad, conciliación
+      sales/             prospectos, publicaciones, operaciones, agenda
+      messaging/         bandeja, bot, automatizaciones, envío de mensajes
+      consortium/        expensas y sueldos de consorcios
+      organization/      alta de inmobiliaria, equipo, numeración
+      reports/           tablero y reportes
+      system/            corrida diaria, importación, CSV, búsqueda
+    utils/               almacenamiento de archivos, URL pública
+  frontend/              INTERFAZ
+    components/          piezas compartidas (ui.tsx), layout/ (barra lateral) y print/
+    config/              menú de navegación
+    utils/               etiquetas y colores de los estados
+  shared/                COMÚN A AMBOS (sin base de datos ni React)
+    domain/              enumeraciones, etiquetas y permisos por rol
+    validation/          validación de formularios
+    utils/               dinero y fechas
+mobile/                  APP MÓVIL de inquilinos (React Native + Expo)
+  App.tsx                entrada: decide entre ingreso e inicio
+  src/                   screens/, components/, services/, types/, constants/, theme/, utils/
+prisma/
+  schema.prisma          modelo de datos (comentado)
+  migrations/            una carpeta por cambio de esquema
+tests/                   pruebas (npm run test)
 scripts/
   seed/                  datos de demostración (npm run db:seed)
-  tests/                 pruebas (npm run test)
   ops/                   producción: corrida diaria, alta de inmobiliaria, backup, índices
   dev/                   herramientas: sesión de prueba, prueba de humo, simulador de WhatsApp
 docs/
+  TFI-CUMPLIMIENTO.md    objetivos del anteproyecto y dónde está cada uno
+  MEJORAS-PARA-ORIGINAL.md  cambios para llevar al proyecto original
   CREDENCIALES.md        dónde va cada credencial
   DEPLOY.md              cómo publicarlo
   ROADMAP.md             fases del producto
   PROGRESS.md            decisiones de diseño y deuda técnica
 ```
+
+Dónde va cada cosa: las pantallas y los formularios propios de un módulo viven junto a su ruta en `src/app`; si una pieza se usa en varios módulos, va a `src/frontend`. Las reglas de negocio y las escrituras van en `src/backend`. `src/shared` no importa nada de los otros dos.
 
 Convenciones: cada acción de servidor valida sesión y rol y filtra por inmobiliaria (`orgId`); la plata son enteros en centavos; las fechas de negocio son fechas civiles; el panel está en castellano sin tildes y el sitio público con tildes.
 

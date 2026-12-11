@@ -2,8 +2,8 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { Alert, Button, Field, Input, Select, inputClasses } from "@/components/ui";
-import { formatMoney } from "@/lib/money";
+import { Alert, Button, Field, Input, Select, inputClasses } from "@/frontend/components/ui";
+import { formatMoney } from "@/shared/utils/money";
 import {
   CONSORTIUM_EXPENSE_CATEGORIES,
   CONSORTIUM_EXPENSE_CATEGORY_LABELS,
@@ -12,7 +12,7 @@ import {
   CONSORTIUM_PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
   type PaymentMethod,
-} from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
 import {
   addExpenseAction,
   addUnitsAction,
@@ -24,7 +24,7 @@ import {
   voidPaymentAction,
   voidPayslipAction,
   type ActionState,
-} from "../actions";
+} from "@/backend/actions/consorcios";
 
 /**
  * Formularios de la ficha de consorcio.

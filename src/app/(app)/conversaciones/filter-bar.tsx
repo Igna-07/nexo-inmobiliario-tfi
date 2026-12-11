@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
-import { Input, Select } from "@/components/ui";
+import { Input, Select } from "@/frontend/components/ui";
 import { buildHref } from "./query";
 
 /**

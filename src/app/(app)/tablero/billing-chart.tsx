@@ -1,4 +1,4 @@
-import { formatMoney } from "@/lib/money";
+import { formatMoney } from "@/shared/utils/money";
 
 /**
  * Facturado contra cobrado, en barras agrupadas.

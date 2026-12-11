@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Zap } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { getQueueStats } from "@/lib/services/dispatcher";
-import { formatDate } from "@/lib/dates";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { getQueueStats } from "@/backend/services/messaging/dispatcher";
+import { formatDate } from "@/shared/utils/dates";
 import {
   AUDIENCE_LABELS,
   AUTOMATION_EVENT_LABELS,
@@ -12,7 +12,7 @@ import {
   type Audience,
   type AutomationEvent,
   type MessageStatus,
-} from "@/lib/domain/automation-enums";
+} from "@/shared/domain/automation-enums";
 import {
   Alert,
   Badge,
@@ -26,7 +26,7 @@ import {
   Th,
   Tr,
   type Tone,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import { RunPanel } from "./run-panel";
 import { RuleChannel, RuleToggle, MessageActions } from "./row-actions";
 

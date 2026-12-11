@@ -2,8 +2,8 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { Alert, Button, Field, Input } from "@/components/ui";
-import { changePinAction, type ChangePinState } from "../actions";
+import { Alert, Button, Field, Input } from "@/frontend/components/ui";
+import { changePinAction, type ChangePinState } from "@/backend/actions/ingresar";
 
 /** Cambio de PIN: el actual una vez, el nuevo dos veces. */
 export function ChangePinForm() {

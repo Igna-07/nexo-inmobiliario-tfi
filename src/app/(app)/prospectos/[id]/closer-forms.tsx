@@ -2,8 +2,8 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { Alert, Button } from "@/components/ui";
-import { handOffLeadAction, returnToSetterAction, type CrmState } from "../actions";
+import { Alert, Button } from "@/frontend/components/ui";
+import { handOffLeadAction, returnToSetterAction, type CrmState } from "@/backend/actions/prospectos";
 
 const fieldClass =
   "w-full rounded-lg border bg-[var(--surface)] px-3 py-2 text-[13px] focus:border-[var(--accent)] focus:outline-none";

@@ -5,9 +5,9 @@ import { useFormStatus } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Save } from "lucide-react";
-import { Alert, Button, Card, CardBody, CardHeader, Field, Input, Select } from "@/components/ui";
-import { CURRENCIES } from "@/lib/domain/enums";
-import { createDealAction, type DealState } from "../actions";
+import { Alert, Button, Card, CardBody, CardHeader, Field, Input, Select } from "@/frontend/components/ui";
+import { CURRENCIES } from "@/shared/domain/enums";
+import { createDealAction, type DealState } from "@/backend/actions/operaciones";
 
 export interface DealListingOption {
   id: string;

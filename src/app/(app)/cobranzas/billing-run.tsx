@@ -3,9 +3,9 @@
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { Play } from "lucide-react";
-import { Alert, Button } from "@/components/ui";
-import { runBillingAction, type ActionState } from "./actions";
-import type { Period } from "@/lib/dates";
+import { Alert, Button } from "@/frontend/components/ui";
+import { runBillingAction, type ActionState } from "@/backend/actions/cobranzas";
+import type { Period } from "@/shared/utils/dates";
 
 /**
  * Dispara la corrida mensual de devengo.

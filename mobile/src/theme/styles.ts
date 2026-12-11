@@ -1,0 +1,30 @@
+import { StyleSheet } from "react-native";
+
+export const s = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: "#f6f5f2" },
+  login: { flex: 1, justifyContent: "center", padding: 24, gap: 12 },
+  brand: { fontSize: 28, fontWeight: "700", color: "#101828" },
+  content: { padding: 16, gap: 12, paddingTop: 40 },
+  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  title: { fontSize: 24, fontWeight: "700", color: "#101828" },
+  card: { backgroundColor: "#fff", borderRadius: 12, padding: 16, gap: 8 },
+  caps: { fontSize: 12, letterSpacing: 1, textTransform: "uppercase", color: "#667085" },
+  big: { fontSize: 36, fontWeight: "700" },
+  sectionTitle: { fontSize: 16, fontWeight: "600", color: "#101828", marginBottom: 4 },
+  line: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 4 },
+  lineLabel: { flex: 1, color: "#475467" },
+  lineValue: { fontWeight: "600", color: "#101828" },
+  muted: { color: "#667085" },
+  error: { color: "#b42318" },
+  link: { color: "#1d4ed8", fontWeight: "600" },
+  input: {
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#d0d5dd",
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+  },
+  button: { backgroundColor: "#101828", borderRadius: 8, padding: 14, alignItems: "center" },
+  buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
+});

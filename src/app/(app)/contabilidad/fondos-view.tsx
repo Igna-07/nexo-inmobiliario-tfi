@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { getTrustCheck } from "@/lib/services/accounting";
-import { formatMoney } from "@/lib/money";
-import { Alert, Card, CardBody, CardHeader, Table, Td, Th, Tr } from "@/components/ui";
+import { getTrustCheck } from "@/backend/services/finance/accounting";
+import { formatMoney } from "@/shared/utils/money";
+import { Alert, Card, CardBody, CardHeader, Table, Td, Th, Tr } from "@/frontend/components/ui";
 
 /**
  * Control de fondos de terceros (ROADMAP 3.3). Es la vista por defecto de la

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Building2, Plus } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { getUnitBalances, lastIssued } from "@/lib/services/consortium";
-import { formatMoney, sumBy, toCents } from "@/lib/money";
-import { formatPeriod } from "@/lib/dates";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { getUnitBalances, lastIssued } from "@/backend/services/consortium/consortium";
+import { formatMoney, sumBy, toCents } from "@/shared/utils/money";
+import { formatPeriod } from "@/shared/utils/dates";
 import {
   Card,
   EmptyState,
@@ -17,7 +17,7 @@ import {
   Td,
   Th,
   Tr,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 
 export const metadata: Metadata = { title: "Consorcios" };
 

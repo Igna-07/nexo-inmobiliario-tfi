@@ -2,8 +2,8 @@
 
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { Alert, Button, Input } from "@/components/ui";
-import { voidManualEntryAction, type ActionState } from "./actions";
+import { Alert, Button, Input } from "@/frontend/components/ui";
+import { voidManualEntryAction, type ActionState } from "@/backend/actions/contabilidad";
 
 /** Boton "Anular" de un asiento MANUAL del libro diario, con motivo obligatorio. */
 export function VoidEntryForm({ entryId }: { entryId: string }) {

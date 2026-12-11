@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { MessagesSquare } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { canSuperviseChats } from "@/lib/domain/automation-enums";
-import { getTeamInboxStats } from "@/lib/services/inbox";
-import { EmptyState, PageHeader } from "@/components/ui";
+import { requireStaff } from "@/backend/auth/auth";
+import { canSuperviseChats } from "@/shared/domain/automation-enums";
+import { getTeamInboxStats } from "@/backend/services/messaging/inbox";
+import { EmptyState, PageHeader } from "@/frontend/components/ui";
 import { InboxList } from "./inbox-list";
 import { TeamStrip } from "./team-strip";
 import { LiveRefresh } from "./live-refresh";

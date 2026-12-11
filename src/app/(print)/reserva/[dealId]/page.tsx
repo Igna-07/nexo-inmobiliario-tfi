@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { requirePageRole } from "@/lib/auth";
-import { STAFF_ROLES } from "@/lib/domain/enums";
-import { db } from "@/lib/db";
-import { formatMoney, toCents } from "@/lib/money";
-import { addDays, formatDate, formatDateLong } from "@/lib/dates";
-import { dealFees } from "@/lib/services/deals";
-import { LISTING_OPERATION_LABELS, type ListingOperation } from "@/lib/domain/enums";
+import { requirePageRole } from "@/backend/auth/auth";
+import { STAFF_ROLES } from "@/shared/domain/enums";
+import { db } from "@/backend/database/db";
+import { formatMoney, toCents } from "@/shared/utils/money";
+import { addDays, formatDate, formatDateLong } from "@/shared/utils/dates";
+import { dealFees } from "@/backend/services/sales/deals";
+import { LISTING_OPERATION_LABELS, type ListingOperation } from "@/shared/domain/enums";
 import {
   DocumentBlock,
   DocumentFooter,
   DocumentHeader,
   DocumentTotal,
   PrintBar,
-} from "@/components/print";
+} from "@/frontend/components/print/print";
 
 export const metadata: Metadata = { title: "Reserva" };
 

@@ -1,8 +1,8 @@
 import "dotenv/config";
-import { db } from "@/lib/db";
-import { distribute } from "@/lib/money";
-import { periodEnd, periodStart } from "@/lib/dates";
-import { ownersAt } from "@/lib/services/ownership";
+import { db } from "@/backend/database/db";
+import { distribute } from "@/shared/utils/money";
+import { periodEnd, periodStart } from "@/shared/utils/dates";
+import { ownersAt } from "@/backend/services/properties/ownership";
 
 /**
  * Reconstruye `SettledShare` para las liquidaciones emitidas antes de que

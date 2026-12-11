@@ -1,4 +1,4 @@
-import { agendaEvents, buildIcs, userForCalendarToken } from "@/lib/services/calendar";
+import { agendaEvents, buildIcs, userForCalendarToken } from "@/backend/services/sales/calendar";
 
 /**
  * Agenda del agente en formato iCalendar, para suscribirse desde Google

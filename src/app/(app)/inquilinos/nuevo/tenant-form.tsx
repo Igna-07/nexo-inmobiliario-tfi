@@ -15,10 +15,10 @@ import {
   Input,
   LinkButton,
   Select,
-} from "@/components/ui";
-import { DOC_TYPES, DOC_TYPE_LABELS, type DocType } from "@/lib/domain/enums";
-import type { PropertyChoice } from "@/lib/services/tenants";
-import { createTenantAction, type TenantState } from "../actions";
+} from "@/frontend/components/ui";
+import { DOC_TYPES, DOC_TYPE_LABELS, type DocType } from "@/shared/domain/enums";
+import type { PropertyChoice } from "@/backend/services/rentals/tenants";
+import { createTenantAction, type TenantState } from "@/backend/actions/inquilinos";
 
 /**
  * Alta de inquilino en tres bloques separados: quien es, donde va a vivir y

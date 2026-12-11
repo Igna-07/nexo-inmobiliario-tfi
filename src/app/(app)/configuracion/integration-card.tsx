@@ -13,17 +13,17 @@ import {
   Field,
   Input,
   Select,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import {
   INTEGRATION_DESCRIPTIONS,
   INTEGRATION_LABELS,
   type IntegrationProvider,
-} from "@/lib/domain/automation-enums";
+} from "@/shared/domain/automation-enums";
 import {
   saveIntegrationAction,
   testIntegrationAction,
   type ConfigState,
-} from "./actions";
+} from "@/backend/actions/configuracion";
 
 export interface IntegrationState {
   id: string | null;

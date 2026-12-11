@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Wallet } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { listLeases } from "@/lib/services/leases";
-import { formatMoney } from "@/lib/money";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { listLeases } from "@/backend/services/rentals/leases";
+import { formatMoney } from "@/shared/utils/money";
 import {
   currentPeriod,
   daysBetween,
   formatDate,
   formatPeriod,
   today,
-} from "@/lib/dates";
-import { invoiceDisplay } from "@/lib/domain/display";
+} from "@/shared/utils/dates";
+import { invoiceDisplay } from "@/frontend/utils/display";
 import {
   Badge,
   Card,
@@ -27,7 +27,7 @@ import {
   Th,
   Tr,
   cn,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import { PaymentPanel } from "./payment-panel";
 import { BillingRunButton } from "./billing-run";
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Download } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
+import { requireStaff } from "@/backend/auth/auth";
 import {
   getComercial,
   getFlujoDeCaja,
@@ -9,10 +9,10 @@ import {
   getRentRoll,
   getRentabilidadPorUnidad,
   parseDateRange,
-} from "@/lib/services/reports";
-import { formatMoney, formatRate } from "@/lib/money";
-import { formatDate, toDateInput } from "@/lib/dates";
-import { INDEX_KIND_LABELS, type IndexKind } from "@/lib/domain/enums";
+} from "@/backend/services/reports/reports";
+import { formatMoney, formatRate } from "@/shared/utils/money";
+import { formatDate, toDateInput } from "@/shared/utils/dates";
+import { INDEX_KIND_LABELS, type IndexKind } from "@/shared/domain/enums";
 import {
   Badge,
   Card,
@@ -30,7 +30,7 @@ import {
   Td,
   Th,
   Tr,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 
 const SLUGS = [
   "rent-roll",

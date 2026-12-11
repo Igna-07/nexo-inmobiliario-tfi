@@ -13,7 +13,7 @@ import {
   Field,
   Input,
   Select,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import {
   ADJUSTMENT_FREQUENCIES,
   ADJUSTMENT_FREQUENCY_LABELS,
@@ -30,8 +30,8 @@ import {
   PAYABLE_TO,
   PAYABLE_TO_LABELS,
   type ChargeKind,
-} from "@/lib/domain/enums";
-import { createLeaseAction, updateLeaseAction, type FormState } from "./actions";
+} from "@/shared/domain/enums";
+import { createLeaseAction, updateLeaseAction, type FormState } from "@/backend/actions/contratos";
 import type {
   ContactOption,
   LeaseFormValues,

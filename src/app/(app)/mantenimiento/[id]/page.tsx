@@ -2,17 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { ageInDays, canEditRequest, getRequest } from "@/lib/services/maintenance";
-import { formatMoney, sumBy } from "@/lib/money";
-import { formatDate } from "@/lib/dates";
-import { maintenanceDisplay, priorityDisplay } from "@/lib/domain/display";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { ageInDays, canEditRequest, getRequest } from "@/backend/services/properties/maintenance";
+import { formatMoney, sumBy } from "@/shared/utils/money";
+import { formatDate } from "@/shared/utils/dates";
+import { maintenanceDisplay, priorityDisplay } from "@/frontend/utils/display";
 import {
   COST_RESPONSIBILITY_LABELS,
   WORK_ORDER_STATUS_LABELS,
   type WorkOrderStatus,
-} from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
 import {
   Alert,
   Badge,
@@ -23,7 +23,7 @@ import {
   Money,
   PageHeader,
   type Tone,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import { RequestEditPanel, StatusPanel, WorkOrderForm, WorkOrderRow } from "./panels";
 
 export const metadata: Metadata = { title: "Reclamo" };

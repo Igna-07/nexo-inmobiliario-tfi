@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { pendingTotpUserId } from "@/lib/auth";
+import { pendingTotpUserId } from "@/backend/auth/auth";
 import { VerifyForm } from "./verify-form";
 
 export const metadata: Metadata = { title: "Verificacion en dos pasos" };

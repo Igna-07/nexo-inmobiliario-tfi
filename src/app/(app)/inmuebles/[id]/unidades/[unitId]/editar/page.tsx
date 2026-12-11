@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { toDateInput, today } from "@/lib/dates";
-import { PageHeader } from "@/components/ui";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { toDateInput, today } from "@/shared/utils/dates";
+import { PageHeader } from "@/frontend/components/ui";
 import { UnitForm } from "../../../../unit-form";
 
 export const metadata: Metadata = { title: "Editar unidad" };

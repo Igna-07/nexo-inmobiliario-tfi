@@ -1,7 +1,7 @@
-import { db } from "@/lib/db";
-import { civilDate } from "@/lib/dates";
-import { issueLiquidation, registerPayment } from "@/lib/services/consortium";
-import { issuePayslip } from "@/lib/services/payroll";
+import { db } from "@/backend/database/db";
+import { civilDate } from "@/shared/utils/dates";
+import { issueLiquidation, registerPayment } from "@/backend/services/consortium/consortium";
+import { issuePayslip } from "@/backend/services/consortium/payroll";
 
 /**
  * Consorcio de demostracion: un edificio de ocho unidades con julio y agosto

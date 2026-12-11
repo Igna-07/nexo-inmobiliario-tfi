@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { listListingsForDeal, listContactsForDeal, getLeadForDealPrefill } from "@/lib/services/deals";
-import { listStaffAgents } from "@/lib/services/listings";
-import { PageHeader } from "@/components/ui";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { listListingsForDeal, listContactsForDeal, getLeadForDealPrefill } from "@/backend/services/sales/deals";
+import { listStaffAgents } from "@/backend/services/sales/listings";
+import { PageHeader } from "@/frontend/components/ui";
 import { DealForm } from "./deal-form";
 
 export const metadata: Metadata = { title: "Nueva operacion" };

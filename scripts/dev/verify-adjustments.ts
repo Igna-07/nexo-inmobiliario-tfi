@@ -1,7 +1,7 @@
 import "dotenv/config";
-import { db } from "@/lib/db";
-import { formatMoney } from "@/lib/money";
-import { formatDate } from "@/lib/dates";
+import { db } from "@/backend/database/db";
+import { formatMoney } from "@/shared/utils/money";
+import { formatDate } from "@/shared/utils/dates";
 
 /**
  * Auditoria del motor de ajuste.

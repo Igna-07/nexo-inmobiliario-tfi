@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { listAvailableUnits } from "@/lib/services/crm";
-import { listActiveListingOptions, listStaffAgents } from "@/lib/services/listings";
-import { formatMoney } from "@/lib/money";
-import { PageHeader } from "@/components/ui";
+import { requireStaff } from "@/backend/auth/auth";
+import { listAvailableUnits } from "@/backend/services/sales/crm";
+import { listActiveListingOptions, listStaffAgents } from "@/backend/services/sales/listings";
+import { formatMoney } from "@/shared/utils/money";
+import { PageHeader } from "@/frontend/components/ui";
 import { LeadForm } from "./lead-form";
 import { emptyLead } from "../form-values";
 

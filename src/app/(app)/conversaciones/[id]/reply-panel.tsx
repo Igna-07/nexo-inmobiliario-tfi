@@ -3,7 +3,7 @@
 import { useActionState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { ArrowRightLeft, Bot, Link2, UserCheck, X } from "lucide-react";
-import { Alert, Button, Field, Select } from "@/components/ui";
+import { Alert, Button, Field, Select } from "@/frontend/components/ui";
 import {
   assignAction,
   closeAction,
@@ -11,8 +11,8 @@ import {
   returnToBotAction,
   takeAction,
   type ChatState,
-} from "../actions";
-import type { ConversationHandler } from "@/lib/domain/automation-enums";
+} from "@/backend/actions/conversaciones";
+import type { ConversationHandler } from "@/shared/domain/automation-enums";
 
 /**
  * Barra de acciones de la conversacion (Tomar / Pasar a / Cerrar / Devolver

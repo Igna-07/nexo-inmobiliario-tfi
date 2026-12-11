@@ -3,8 +3,8 @@
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Check, Copy, KeyRound } from "lucide-react";
-import { Button } from "@/components/ui";
-import { resetPinAction, type TenantState } from "./actions";
+import { Button } from "@/frontend/components/ui";
+import { resetPinAction, type TenantState } from "@/backend/actions/inquilinos";
 
 /**
  * Genera un PIN y lo muestra ahi mismo, una sola vez.

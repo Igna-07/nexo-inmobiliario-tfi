@@ -2,7 +2,7 @@ import "dotenv/config";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { SignJWT } from "jose";
-import { db } from "@/lib/db";
+import { db } from "@/backend/database/db";
 
 /**
  * Prueba de humo: entra a todas las pantallas con cada rol contra el servidor

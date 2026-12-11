@@ -2,13 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { Eye, Play, Send } from "lucide-react";
-import { Alert, Button, Card, CardBody, CardHeader } from "@/components/ui";
+import { Alert, Button, Card, CardBody, CardHeader } from "@/frontend/components/ui";
 import {
   dispatchNowAction,
   previewRunAction,
   runNowAction,
   type AutomationState,
-} from "./actions";
+} from "@/backend/actions/automatizaciones";
 
 /**
  * Panel de ejecucion manual.

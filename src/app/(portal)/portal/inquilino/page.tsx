@@ -2,20 +2,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { FileText, Printer, Receipt, Wrench } from "lucide-react";
-import { homeFor, requireSession } from "@/lib/auth";
-import { getTenantPortal } from "@/lib/services/portal";
-import { findIntegration } from "@/lib/integrations/registry";
+import { homeFor, requireSession } from "@/backend/auth/auth";
+import { getTenantPortal } from "@/backend/services/rentals/portal";
+import { findIntegration } from "@/backend/integrations/registry";
 import { PayForm } from "./pay-form";
 import { RequestForm } from "./request-form";
-import { formatMoney } from "@/lib/money";
-import { formatDate, formatPeriod } from "@/lib/dates";
-import { invoiceDisplay, maintenanceDisplay } from "@/lib/domain/display";
+import { formatMoney } from "@/shared/utils/money";
+import { formatDate, formatPeriod } from "@/shared/utils/dates";
+import { invoiceDisplay, maintenanceDisplay } from "@/frontend/utils/display";
 import {
   INDEX_KIND_LABELS,
   PAYMENT_METHOD_LABELS,
   type IndexKind,
   type PaymentMethod,
-} from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
 import {
   Alert,
   Badge,
@@ -25,7 +25,7 @@ import {
   EmptyState,
   Money,
   PageHeader,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 
 export const metadata: Metadata = { title: "Mi cuenta" };
 

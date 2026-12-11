@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { getIncomeStatement } from "@/lib/services/accounting";
-import { formatMoney } from "@/lib/money";
-import { civilDate, fromDateInput, today } from "@/lib/dates";
-import { Alert, Card, CardBody, CardHeader, Field, Input, Button, Table, Td, Tr } from "@/components/ui";
+import { getIncomeStatement } from "@/backend/services/finance/accounting";
+import { formatMoney } from "@/shared/utils/money";
+import { civilDate, fromDateInput, today } from "@/shared/utils/dates";
+import { Alert, Card, CardBody, CardHeader, Field, Input, Button, Table, Td, Tr } from "@/frontend/components/ui";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 

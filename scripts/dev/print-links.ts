@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { db } from "@/lib/db";
+import { db } from "@/backend/database/db";
 
 /** Imprime enlaces utiles para revisar el sistema a mano. */
 async function main() {

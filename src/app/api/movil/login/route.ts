@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { loginWithPin } from "@/lib/auth";
-import { clientIp } from "@/lib/rate-limit";
+import { loginWithPin } from "@/backend/auth/auth";
+import { clientIp } from "@/backend/auth/rate-limit";
 
 /**
  * Ingreso de la app movil de inquilinos: documento + PIN, igual que la web.

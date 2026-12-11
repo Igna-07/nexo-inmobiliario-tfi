@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { getSeriesStatus } from "@/lib/services/index-import";
-import { addMonths, formatDate, toDateInput, today } from "@/lib/dates";
-import { INDEX_KIND_LABELS } from "@/lib/domain/enums";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { getSeriesStatus } from "@/backend/services/rentals/index-import";
+import { addMonths, formatDate, toDateInput, today } from "@/shared/utils/dates";
+import { INDEX_KIND_LABELS } from "@/shared/domain/enums";
 import {
   Alert,
   Badge,
@@ -17,7 +17,7 @@ import {
   Td,
   Th,
   Tr,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import { SeriesChart } from "./series-chart";
 import { ImportButton } from "./import-button";
 import { AdjustmentCalculator } from "./calculator";
@@ -27,7 +27,7 @@ import {
   formatIndexValue,
   indexStaleState,
   toIndexValueInput,
-} from "./value-rules";
+} from "@/shared/validation/index-value";
 
 export const metadata: Metadata = { title: "Indices" };
 

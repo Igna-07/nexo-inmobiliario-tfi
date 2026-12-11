@@ -3,9 +3,9 @@
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { Plus } from "lucide-react";
-import { Alert, Button, Field, Input, Select } from "@/components/ui";
-import { ACTIVITY_KINDS, ACTIVITY_KIND_LABELS } from "@/lib/domain/enums";
-import { createActivityAction, type AgendaState } from "./actions";
+import { Alert, Button, Field, Input, Select } from "@/frontend/components/ui";
+import { ACTIVITY_KINDS, ACTIVITY_KIND_LABELS } from "@/shared/domain/enums";
+import { createActivityAction, type AgendaState } from "@/backend/actions/agenda";
 
 export function QuickAddForm({
   users,

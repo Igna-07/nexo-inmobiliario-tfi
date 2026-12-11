@@ -41,7 +41,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-/src/generated/prisma
+/src/backend/database/generated/prisma
 .claude/scheduled_tasks.lock
 
 # Respaldos locales y la base SQLite vieja

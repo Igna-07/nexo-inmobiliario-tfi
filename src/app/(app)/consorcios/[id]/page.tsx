@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, PlayCircle, Pencil, Printer, UserPlus } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { coefficientsAreComplete, getUnitBalances, lastIssued } from "@/lib/services/consortium";
-import { seniorityYears } from "@/lib/services/payroll";
-import { formatMoney, formatRate, sumBy, toCents } from "@/lib/money";
-import { addPeriods, currentPeriod, formatDate, formatPeriod, periodIndex, toDateInput, today } from "@/lib/dates";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { coefficientsAreComplete, getUnitBalances, lastIssued } from "@/backend/services/consortium/consortium";
+import { seniorityYears } from "@/backend/services/consortium/payroll";
+import { formatMoney, formatRate, sumBy, toCents } from "@/shared/utils/money";
+import { addPeriods, currentPeriod, formatDate, formatPeriod, periodIndex, toDateInput, today } from "@/shared/utils/dates";
 import {
   CONSORTIUM_EXPENSE_CATEGORY_LABELS,
   CONSORTIUM_EXPENSE_KIND_LABELS,
@@ -15,7 +15,7 @@ import {
   type ConsortiumExpenseCategory,
   type ConsortiumExpenseKind,
   type PaymentMethod,
-} from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
 import {
   Alert,
   Badge,
@@ -31,7 +31,7 @@ import {
   Td,
   Th,
   Tr,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import {
   DeleteExpenseButton,
   ExpenseForm,

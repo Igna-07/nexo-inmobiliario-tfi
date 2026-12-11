@@ -13,14 +13,14 @@ import {
   Input,
   Money,
   Select,
-} from "@/components/ui";
-import { formatMoney } from "@/lib/money";
-import { formatPeriod, type Period } from "@/lib/dates";
+} from "@/frontend/components/ui";
+import { formatMoney } from "@/shared/utils/money";
+import { formatPeriod, type Period } from "@/shared/utils/dates";
 import {
   issueSettlementAction,
   runSettlementsAction,
   type ActionState,
-} from "./actions";
+} from "@/backend/actions/liquidaciones";
 
 interface PendingOwner {
   ownerId: string;

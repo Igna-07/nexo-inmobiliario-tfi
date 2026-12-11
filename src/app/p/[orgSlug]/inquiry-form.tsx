@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { submitInquiryAction, type InquiryState } from "./actions";
+import { submitInquiryAction, type InquiryState } from "@/backend/actions/sitio-publico";
 
 /**
  * Formulario de consulta de la ficha publica. Colores literales, como el resto

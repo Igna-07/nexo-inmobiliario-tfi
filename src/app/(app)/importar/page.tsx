@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { requireStaff } from "@/lib/auth";
-import { IMPORT_COLUMNS, sampleCsv } from "@/lib/services/import";
+import { requireStaff } from "@/backend/auth/auth";
+import { IMPORT_COLUMNS, sampleCsv } from "@/backend/services/system/import";
 import {
   Alert,
   Card,
   CardBody,
   CardHeader,
   PageHeader,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import { ImportPanel } from "./import-panel";
 
 export const metadata: Metadata = { title: "Importar" };

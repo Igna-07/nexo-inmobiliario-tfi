@@ -2,14 +2,14 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { Alert, Badge, Button, Field, Select } from "@/components/ui";
+import { Alert, Badge, Button, Field, Select } from "@/frontend/components/ui";
 import {
   deactivatePortalAccessAction,
   grantPortalAccessAction,
   reactivatePortalAccessAction,
   resetPortalPasswordAction,
   type PortalAccessState,
-} from "../actions";
+} from "@/backend/actions/contactos";
 
 /**
  * Bloque "Acceso al portal" de la ficha del contacto.

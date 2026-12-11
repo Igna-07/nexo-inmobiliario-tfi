@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { requireSession } from "@/lib/auth";
-import { isStaffRole } from "@/lib/domain/enums";
-import { ownerOwnsSettlement } from "@/lib/services/portal";
-import { db } from "@/lib/db";
-import { formatMoney } from "@/lib/money";
-import { formatDate, formatDateLong, formatPeriod } from "@/lib/dates";
+import { requireSession } from "@/backend/auth/auth";
+import { isStaffRole } from "@/shared/domain/enums";
+import { ownerOwnsSettlement } from "@/backend/services/rentals/portal";
+import { db } from "@/backend/database/db";
+import { formatMoney } from "@/shared/utils/money";
+import { formatDate, formatDateLong, formatPeriod } from "@/shared/utils/dates";
 import {
   DocumentBlock,
   DocumentCell,
@@ -15,7 +15,7 @@ import {
   DocumentTable,
   DocumentTotal,
   PrintBar,
-} from "@/components/print";
+} from "@/frontend/components/print/print";
 
 export const metadata: Metadata = { title: "Liquidacion" };
 

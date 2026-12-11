@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { requirePageRole } from "@/lib/auth";
-import { STAFF_ROLES } from "@/lib/domain/enums";
-import { db } from "@/lib/db";
-import { formatMoney, formatRate, toCents } from "@/lib/money";
-import { formatDate, formatDateLong, monthsBetween } from "@/lib/dates";
-import { CURRENT_OWNERSHIP } from "@/lib/services/ownership";
+import { requirePageRole } from "@/backend/auth/auth";
+import { STAFF_ROLES } from "@/shared/domain/enums";
+import { db } from "@/backend/database/db";
+import { formatMoney, formatRate, toCents } from "@/shared/utils/money";
+import { formatDate, formatDateLong, monthsBetween } from "@/shared/utils/dates";
+import { CURRENT_OWNERSHIP } from "@/backend/services/properties/ownership";
 import {
   ADJUSTMENT_FREQUENCY_LABELS,
   GUARANTEE_KIND_LABELS,
   INDEX_KIND_LABELS,
   type GuaranteeKind,
   type IndexKind,
-} from "@/lib/domain/enums";
-import { DocumentBlock, DocumentFooter, DocumentHeader, PrintBar } from "@/components/print";
+} from "@/shared/domain/enums";
+import { DocumentBlock, DocumentFooter, DocumentHeader, PrintBar } from "@/frontend/components/print/print";
 
 export const metadata: Metadata = { title: "Contrato de locacion" };
 

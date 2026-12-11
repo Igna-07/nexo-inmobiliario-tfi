@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { runDaily } from "@/lib/services/daily-run";
+import { runDaily } from "@/backend/services/system/daily-run";
 
 /**
  * Disparador de la corrida diaria para un cron gestionado (ROADMAP 6.1).

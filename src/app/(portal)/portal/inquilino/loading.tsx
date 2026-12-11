@@ -1,4 +1,4 @@
-import { Card, CardBody, CardHeader } from "@/components/ui";
+import { Card, CardBody, CardHeader } from "@/frontend/components/ui";
 
 /** Esqueleto del portal del inquilino: misma silueta que la pantalla real. */
 export default function LoadingInquilino() {

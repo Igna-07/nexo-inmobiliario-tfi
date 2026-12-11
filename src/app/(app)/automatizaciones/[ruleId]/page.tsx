@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { requirePageRole } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { PageHeader } from "@/components/ui";
+import { requirePageRole } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { PageHeader } from "@/frontend/components/ui";
 import { RuleForm } from "../rule-form";
 
 export const metadata: Metadata = { title: "Editar regla" };

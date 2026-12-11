@@ -3,16 +3,16 @@
 import { useActionState, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { AlertTriangle, Check, FileSignature, Key } from "lucide-react";
-import { Alert, Button, Field, Input, Select } from "@/components/ui";
-import { formatMoney } from "@/lib/money";
+import { Alert, Button, Field, Input, Select } from "@/frontend/components/ui";
+import { formatMoney } from "@/shared/utils/money";
 import {
   advanceDealStatusAction,
   markDealFallenAction,
   setTeamPaidAction,
   updateDealTeamAction,
   type DealState,
-} from "../actions";
-import type { DealStatus } from "@/lib/domain/enums";
+} from "@/backend/actions/operaciones";
+import type { DealStatus } from "@/shared/domain/enums";
 
 /** Botones de avance de estado y el formulario de caida, todo en un panel. */
 export function StatusPanel({ dealId, status }: { dealId: string; status: DealStatus }) {

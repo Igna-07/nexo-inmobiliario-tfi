@@ -2,16 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Building2, Printer, Wrench } from "lucide-react";
-import { homeFor, requireSession } from "@/lib/auth";
-import { getOwnerPortal } from "@/lib/services/portal";
-import { getOwnerExpensas } from "@/lib/services/consortium";
-import { formatMoney } from "@/lib/money";
-import { formatDate, formatPeriod } from "@/lib/dates";
+import { homeFor, requireSession } from "@/backend/auth/auth";
+import { getOwnerPortal } from "@/backend/services/rentals/portal";
+import { getOwnerExpensas } from "@/backend/services/consortium/consortium";
+import { formatMoney } from "@/shared/utils/money";
+import { formatDate, formatPeriod } from "@/shared/utils/dates";
 import {
   maintenanceDisplay,
   settlementDisplay,
   unitDisplay,
-} from "@/lib/domain/display";
+} from "@/frontend/utils/display";
 import {
   Alert,
   Badge,
@@ -25,7 +25,7 @@ import {
   Td,
   Th,
   Tr,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 
 export const metadata: Metadata = { title: "Mis propiedades" };
 

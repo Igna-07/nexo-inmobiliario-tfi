@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { addMonths, toDateInput, today } from "@/lib/dates";
-import { PageHeader } from "@/components/ui";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { addMonths, toDateInput, today } from "@/shared/utils/dates";
+import { PageHeader } from "@/frontend/components/ui";
 import { LeaseForm } from "../lease-form";
 import { emptyLease } from "../form-values";
 

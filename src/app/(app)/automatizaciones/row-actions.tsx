@@ -3,15 +3,15 @@
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { RotateCw, X } from "lucide-react";
-import { Badge, cn } from "@/components/ui";
+import { Badge, cn } from "@/frontend/components/ui";
 import {
   cancelMessageAction,
   retryMessageAction,
   setRuleChannelAction,
   toggleRuleAction,
   type AutomationState,
-} from "./actions";
-import { CHANNEL_LABELS, type MessageStatus } from "@/lib/domain/automation-enums";
+} from "@/backend/actions/automatizaciones";
+import { CHANNEL_LABELS, type MessageStatus } from "@/shared/domain/automation-enums";
 
 /** Canal de una regla: se guarda apenas se elige otro. */
 export function RuleChannel({

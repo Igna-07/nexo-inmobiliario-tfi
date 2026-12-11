@@ -12,10 +12,10 @@ import {
   Input,
   Money,
   Select,
-} from "@/components/ui";
-import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from "@/lib/domain/enums";
-import { formatMoney } from "@/lib/money";
-import { registerPaymentAction, type ActionState } from "./actions";
+} from "@/frontend/components/ui";
+import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from "@/shared/domain/enums";
+import { formatMoney } from "@/shared/utils/money";
+import { registerPaymentAction, type ActionState } from "@/backend/actions/cobranzas";
 
 interface LeaseOption {
   id: string;

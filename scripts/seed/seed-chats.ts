@@ -1,4 +1,4 @@
-import { db } from "@/lib/db";
+import { db } from "@/backend/database/db";
 
 /**
  * Bandeja de WhatsApp de demostracion: compradores e interesados escribiendo

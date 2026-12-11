@@ -9,13 +9,13 @@ del repositorio original: sin remoto git y con base de datos propia (`nexo_tfi`)
 |---|---|---|
 | 1 | Base de datos en PostgreSQL con Prisma | `prisma/schema.prisma`, `prisma/migrations/` |
 | 2 | Servidor Node.js + TypeScript, compartido por web y movil | Next.js (route handlers + server actions). La app movil usa `src/app/api/movil/*` |
-| 3 | Inicio de sesion y control de acceso por roles | `src/lib/auth.ts` (ADMIN, MANAGER, AGENT, ACCOUNTANT, TENANT, LANDLORD), 2FA TOTP, ingreso por PIN |
+| 3 | Inicio de sesion y control de acceso por roles | `src/backend/auth/auth.ts` (ADMIN, MANAGER, AGENT, ACCOUNTANT, TENANT, LANDLORD), 2FA TOTP, ingreso por PIN |
 | 4 | Clientes, oportunidades y mensajes en tiempo real | `prospectos/` (setter = `assignedTo`, closer = `closer`), `operaciones/`, `conversaciones/` (bandeja con WhatsApp) |
 | 5 | Panel de gestion y tablero de metricas (Next.js) | `src/app/(app)/tablero`, `reportes/`, `equipo/` |
-| 6 | Calculo automatico de cuotas y ajustes por indice | `src/lib/services/billing.ts`, `index-engine.ts`, `indices/` (ICL, IPC, UVA, CER, CVS) |
+| 6 | Calculo automatico de cuotas y ajustes por indice | `src/backend/services/finance/billing.ts`, `src/backend/services/rentals/index-engine.ts`, `indices/` (ICL, IPC, UVA, CER, CVS) |
 | 7 | **App movil para inquilinos (React Native + Expo)** | **`mobile/`** — ver `mobile/README.md` |
 | 8 | Catalogo web publico, adaptable a celulares | `src/app/p/[orgSlug]` |
-| 9 | Pruebas y despliegue en la nube | `npm test` (30 suites), `Dockerfile`, `docs/DEPLOY.md` |
+| 9 | Pruebas y despliegue en la nube | `tests/` (`npm test`, 31 suites), `Dockerfile`, `docs/DEPLOY.md` |
 
 ## Correspondencia DER (anteproyecto) → modelos Prisma
 

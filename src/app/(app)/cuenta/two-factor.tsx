@@ -2,13 +2,13 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { ShieldCheck } from "lucide-react";
-import { Alert, Badge, Button, Field, Input } from "@/components/ui";
+import { Alert, Badge, Button, Field, Input } from "@/frontend/components/ui";
 import {
   confirmTotpAction,
   disableTotpAction,
   startTotpAction,
   type TotpState,
-} from "./actions";
+} from "@/backend/actions/cuenta";
 
 /** Activar o desactivar la verificacion en dos pasos. */
 export function TwoFactor({ enabled }: { enabled: boolean }) {

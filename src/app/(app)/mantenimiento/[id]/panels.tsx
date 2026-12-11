@@ -16,7 +16,7 @@ import {
   Select,
   inputClasses,
   type Tone,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import {
   COST_RESPONSIBILITIES,
   COST_RESPONSIBILITY_LABELS,
@@ -26,14 +26,14 @@ import {
   MAINTENANCE_STATUS_LABELS,
   WORK_ORDER_STATUSES,
   WORK_ORDER_STATUS_LABELS,
-} from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
 import {
   createWorkOrderAction,
   updateRequestAction,
   updateRequestStatusAction,
   updateWorkOrderAction,
   type MaintenanceState,
-} from "../actions";
+} from "@/backend/actions/mantenimiento";
 
 /** Cambio de estado del reclamo. */
 export function StatusPanel({

@@ -1,4 +1,4 @@
-import { appUrl } from "@/lib/app-url";
+import { appUrl } from "@/backend/utils/app-url";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,15 +11,15 @@ import {
   Pencil,
   Printer,
 } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { getListing, matchLeadsForListing } from "@/lib/services/listings";
-import { getPriceSuggestion } from "@/lib/services/pricing";
-import { toE164Argentina } from "@/lib/integrations/whatsapp";
-import { formatMoney, toCents, formatRate } from "@/lib/money";
-import { formatDate, daysBetween, today } from "@/lib/dates";
-import { listingDisplay, dueTone, leadDisplay } from "@/lib/domain/display";
-import { UNIT_KIND_LABELS, type UnitKind, type ListingStatus } from "@/lib/domain/enums";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { getListing, matchLeadsForListing } from "@/backend/services/sales/listings";
+import { getPriceSuggestion } from "@/backend/services/sales/pricing";
+import { toE164Argentina } from "@/backend/integrations/whatsapp";
+import { formatMoney, toCents, formatRate } from "@/shared/utils/money";
+import { formatDate, daysBetween, today } from "@/shared/utils/dates";
+import { listingDisplay, dueTone, leadDisplay } from "@/frontend/utils/display";
+import { UNIT_KIND_LABELS, type UnitKind, type ListingStatus } from "@/shared/domain/enums";
 import {
   Badge,
   Card,
@@ -29,7 +29,7 @@ import {
   LinkButton,
   Money,
   PageHeader,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import { StatusPanel, CopyLinkButton } from "./panels";
 
 export const metadata: Metadata = { title: "Publicacion" };

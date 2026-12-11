@@ -1,6 +1,6 @@
-import { getSession } from "@/lib/auth";
-import { FINANCE_ROLES } from "@/lib/domain/enums";
-import { today } from "@/lib/dates";
+import { getSession } from "@/backend/auth/auth";
+import { FINANCE_ROLES } from "@/shared/domain/enums";
+import { today } from "@/shared/utils/dates";
 import {
   comercialToCsv,
   flujoDeCajaToCsv,
@@ -14,7 +14,7 @@ import {
   rentRollToCsv,
   rentabilidadPorUnidadToCsv,
   toCsv,
-} from "@/lib/services/reports";
+} from "@/backend/services/reports/reports";
 
 /**
  * Exportacion CSV de reportes.

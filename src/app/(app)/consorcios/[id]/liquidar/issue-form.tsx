@@ -3,8 +3,8 @@
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { PlayCircle } from "lucide-react";
-import { Alert, Button } from "@/components/ui";
-import { issueLiquidationAction, type ActionState } from "../../actions";
+import { Alert, Button } from "@/frontend/components/ui";
+import { issueLiquidationAction, type ActionState } from "@/backend/actions/consorcios";
 
 /** Boton de emision de la liquidacion previsualizada. Deshabilitado si hay problemas pendientes. */
 export function IssueForm({

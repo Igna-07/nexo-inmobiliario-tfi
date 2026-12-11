@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { db } from "@/backend/database/db";
 
 /**
  * Verificacion de salud para el balanceador o la plataforma de hosting.

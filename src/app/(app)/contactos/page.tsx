@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus, Search, Users } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
+import { requireStaff } from "@/backend/auth/auth";
 import {
   getContactTotals,
   listContacts,
   type ContactRoleFilter,
-} from "@/lib/services/portfolio";
-import { formatMoney } from "@/lib/money";
+} from "@/backend/services/properties/portfolio";
+import { formatMoney } from "@/shared/utils/money";
 import {
   Badge,
   Card,
@@ -21,7 +21,7 @@ import {
   Th,
   Tr,
   cn,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 
 export const metadata: Metadata = { title: "Contactos" };
 

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { destroySession, getSession } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { PortalHeader } from "@/components/portal-header";
+import { destroySession, getSession } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { PortalHeader } from "@/frontend/components/layout/portal-header";
 
 /**
  * Shell del portal externo.

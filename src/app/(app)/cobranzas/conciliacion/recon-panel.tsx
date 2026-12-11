@@ -2,13 +2,13 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { Alert, Button, Card, CardBody, CardHeader, Table, Td, Th, Tr } from "@/components/ui";
-import { formatMoney } from "@/lib/money";
+import { Alert, Button, Card, CardBody, CardHeader, Table, Td, Th, Tr } from "@/frontend/components/ui";
+import { formatMoney } from "@/shared/utils/money";
 import {
   confirmReconciliationAction,
   previewReconciliationAction,
   type ReconState,
-} from "./actions";
+} from "@/backend/actions/conciliacion";
 
 const dmy = (iso: string) => iso.split("-").reverse().join("/");
 

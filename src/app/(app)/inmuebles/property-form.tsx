@@ -13,13 +13,13 @@ import {
   Field,
   Input,
   Select,
-} from "@/components/ui";
-import { PROPERTY_KINDS, PROPERTY_KIND_LABELS } from "@/lib/domain/enums";
+} from "@/frontend/components/ui";
+import { PROPERTY_KINDS, PROPERTY_KIND_LABELS } from "@/shared/domain/enums";
 import {
   createPropertyAction,
   updatePropertyAction,
   type FormState,
-} from "./actions";
+} from "@/backend/actions/inmuebles";
 import type { PropertyFormValues } from "./form-values";
 
 export function PropertyForm({

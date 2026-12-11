@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { requirePageRole } from "@/lib/auth";
-import { PageHeader } from "@/components/ui";
+import { requirePageRole } from "@/backend/auth/auth";
+import { PageHeader } from "@/frontend/components/ui";
 import { RuleForm } from "../rule-form";
 
 export const metadata: Metadata = { title: "Nueva regla" };

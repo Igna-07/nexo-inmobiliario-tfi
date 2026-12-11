@@ -2,8 +2,8 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { Alert, Button, Field, Input } from "@/components/ui";
-import { pinLoginAction, type PinLoginState } from "./actions";
+import { Alert, Button, Field, Input } from "@/frontend/components/ui";
+import { pinLoginAction, type PinLoginState } from "@/backend/actions/ingresar";
 
 /**
  * Documento y PIN, los dos campos que necesita un inquilino.

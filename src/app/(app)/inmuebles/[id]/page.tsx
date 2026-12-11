@@ -2,21 +2,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Pencil, Plus, Wrench } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { balanceOf, getProperty } from "@/lib/services/portfolio";
-import { formatMoney, sumBy } from "@/lib/money";
-import { daysBetween, formatDate, today } from "@/lib/dates";
+import { requireStaff } from "@/backend/auth/auth";
+import { balanceOf, getProperty } from "@/backend/services/properties/portfolio";
+import { formatMoney, sumBy } from "@/shared/utils/money";
+import { daysBetween, formatDate, today } from "@/shared/utils/dates";
 import {
   PROPERTY_KIND_LABELS,
   UNIT_KIND_LABELS,
   type PropertyKind,
   type UnitKind,
-} from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
 import {
   maintenanceDisplay,
   priorityDisplay,
   unitDisplay,
-} from "@/lib/domain/display";
+} from "@/frontend/utils/display";
 import {
   Badge,
   Card,
@@ -30,7 +30,7 @@ import {
   Td,
   Th,
   Tr,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 
 export const metadata: Metadata = { title: "Inmueble" };
 

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
-import { signupOpen } from "@/lib/services/onboarding";
+import { getSession } from "@/backend/auth/auth";
+import { signupOpen } from "@/backend/services/organization/onboarding";
 import { SignupForm } from "./signup-form";
 
 export const metadata: Metadata = { title: "Crear cuenta" };

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { listStaffAgents, listUnitsForListing } from "@/lib/services/listings";
-import { PageHeader } from "@/components/ui";
+import { requireStaff } from "@/backend/auth/auth";
+import { listStaffAgents, listUnitsForListing } from "@/backend/services/sales/listings";
+import { PageHeader } from "@/frontend/components/ui";
 import { ListingForm } from "../listing-form";
 import { emptyListing } from "../form-values";
 

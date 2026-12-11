@@ -1,14 +1,14 @@
-import { getLeaseRisks, RISK_LABELS } from "@/lib/services/risk";
+import { getLeaseRisks, RISK_LABELS } from "@/backend/services/rentals/risk";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Pencil, Printer, TrendingUp } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
+import { requireStaff } from "@/backend/auth/auth";
 import { PortalAccessSection } from "../../contactos/[id]/portal-access";
-import { getLease, isLiveLease } from "@/lib/services/leases";
-import { getOpenItems } from "@/lib/services/collections";
-import { computeAdjustment } from "@/lib/services/index-engine";
-import { formatMoney, formatRate, sumBy } from "@/lib/money";
+import { getLease, isLiveLease } from "@/backend/services/rentals/leases";
+import { getOpenItems } from "@/backend/services/finance/collections";
+import { computeAdjustment } from "@/backend/services/rentals/index-engine";
+import { formatMoney, formatRate, sumBy } from "@/shared/utils/money";
 import {
   daysBetween,
   formatDate,
@@ -17,7 +17,7 @@ import {
   startOfDayUTC,
   toDateInput,
   today,
-} from "@/lib/dates";
+} from "@/shared/utils/dates";
 import {
   COMMISSION_MODE_LABELS,
   GUARANTEE_KIND_LABELS,
@@ -31,8 +31,8 @@ import {
   type LeasePartyRole,
   type PayableTo,
   type PaymentMethod,
-} from "@/lib/domain/enums";
-import { invoiceDisplay, leaseDisplay } from "@/lib/domain/display";
+} from "@/shared/domain/enums";
+import { invoiceDisplay, leaseDisplay } from "@/frontend/utils/display";
 import {
   Alert,
   Badge,
@@ -47,9 +47,9 @@ import {
   Td,
   Th,
   Tr,
-} from "@/components/ui";
-import { VoidForm } from "@/components/void-form";
-import { voidPaymentAction } from "@/app/(app)/cobranzas/actions";
+} from "@/frontend/components/ui";
+import { VoidForm } from "@/frontend/components/void-form";
+import { voidPaymentAction } from "@/backend/actions/cobranzas";
 import { TerminateLeaseForm } from "./terminate-form";
 
 export const metadata: Metadata = { title: "Contrato" };

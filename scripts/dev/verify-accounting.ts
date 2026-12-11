@@ -1,13 +1,13 @@
 import "dotenv/config";
-import { db } from "@/lib/db";
+import { db } from "@/backend/database/db";
 import {
   ACCOUNTS,
   getIncomeStatement,
   getTrialBalance,
   getTrustCheck,
-} from "@/lib/services/accounting";
-import { formatMoney, sumBy } from "@/lib/money";
-import { civilDate, formatDate, today } from "@/lib/dates";
+} from "@/backend/services/finance/accounting";
+import { formatMoney, sumBy } from "@/shared/utils/money";
+import { civilDate, formatDate, today } from "@/shared/utils/dates";
 
 
 /**

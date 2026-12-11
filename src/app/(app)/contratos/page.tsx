@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FileSignature, Plus, Search } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { listLeases, getLeaseTotals } from "@/lib/services/leases";
-import { formatMoney } from "@/lib/money";
-import { daysBetween, formatDate, today } from "@/lib/dates";
-import { leaseDisplay } from "@/lib/domain/display";
+import { requireStaff } from "@/backend/auth/auth";
+import { listLeases, getLeaseTotals } from "@/backend/services/rentals/leases";
+import { formatMoney } from "@/shared/utils/money";
+import { daysBetween, formatDate, today } from "@/shared/utils/dates";
+import { leaseDisplay } from "@/frontend/utils/display";
 import {
   Badge,
   Card,
@@ -19,7 +19,7 @@ import {
   Th,
   Tr,
   cn,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 
 export const metadata: Metadata = { title: "Contratos" };
 

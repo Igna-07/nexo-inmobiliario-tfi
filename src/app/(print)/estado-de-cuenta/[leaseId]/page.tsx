@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { requireSession } from "@/lib/auth";
-import { isStaffRole } from "@/lib/domain/enums";
-import { tenantOwnsLease } from "@/lib/services/portal";
-import { getOpenItems, type OpenItem } from "@/lib/services/collections";
-import { db } from "@/lib/db";
-import { formatMoney, sumBy } from "@/lib/money";
-import { formatDate, formatDateLong, startOfDayUTC, today } from "@/lib/dates";
+import { requireSession } from "@/backend/auth/auth";
+import { isStaffRole } from "@/shared/domain/enums";
+import { tenantOwnsLease } from "@/backend/services/rentals/portal";
+import { getOpenItems, type OpenItem } from "@/backend/services/finance/collections";
+import { db } from "@/backend/database/db";
+import { formatMoney, sumBy } from "@/shared/utils/money";
+import { formatDate, formatDateLong, startOfDayUTC, today } from "@/shared/utils/dates";
 import {
   DocumentBlock,
   DocumentCell,
@@ -16,7 +16,7 @@ import {
   DocumentTable,
   DocumentTotal,
   PrintBar,
-} from "@/components/print";
+} from "@/frontend/components/print/print";
 
 export const metadata: Metadata = { title: "Estado de cuenta" };
 

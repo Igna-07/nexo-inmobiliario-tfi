@@ -2,8 +2,8 @@
 
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { Alert, Button, Field, Input, Select } from "@/components/ui";
-import { USER_ROLE_LABELS, type UserRole } from "@/lib/domain/enums";
+import { Alert, Button, Field, Input, Select } from "@/frontend/components/ui";
+import { USER_ROLE_LABELS, type UserRole } from "@/shared/domain/enums";
 import {
   createMemberAction,
   resetMemberPasswordAction,
@@ -12,7 +12,7 @@ import {
   updateMemberProfileAction,
   type MemberActionState,
   type RowActionState,
-} from "./actions";
+} from "@/backend/actions/equipo";
 
 /** Roles que se pueden asignar desde esta pantalla, en el orden del <select>. */
 const ASSIGNABLE_ROLES: UserRole[] = ["AGENT", "MANAGER", "ACCOUNTANT", "ADMIN"];

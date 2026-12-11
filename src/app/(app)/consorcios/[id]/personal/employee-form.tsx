@@ -4,8 +4,8 @@ import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
 import { Save } from "lucide-react";
-import { Alert, Button, Card, CardBody, CardHeader, Field, Input, inputClasses } from "@/components/ui";
-import { createEmployeeAction, updateEmployeeAction, type ActionState } from "../../actions";
+import { Alert, Button, Card, CardBody, CardHeader, Field, Input, inputClasses } from "@/frontend/components/ui";
+import { createEmployeeAction, updateEmployeeAction, type ActionState } from "@/backend/actions/consorcios";
 
 /**
  * Alta y edicion de un empleado del consorcio, compartido entre las dos

@@ -1,7 +1,7 @@
 import "dotenv/config";
-import { db } from "@/lib/db";
-import { formatMoney, sumBy } from "@/lib/money";
-import { today } from "@/lib/dates";
+import { db } from "@/backend/database/db";
+import { formatMoney, sumBy } from "@/shared/utils/money";
+import { today } from "@/shared/utils/dates";
 
 /** Control: la columna "le corresponde" tiene que sumar exactamente el encabezado. */
 async function main() {

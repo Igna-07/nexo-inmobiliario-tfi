@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, CardBody } from "@/components/ui";
+import { Button, Card, CardBody } from "@/frontend/components/ui";
 
 /**
  * Red de contencion del portal.

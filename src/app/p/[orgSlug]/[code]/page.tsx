@@ -3,15 +3,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Bath, BedDouble, Car, DoorOpen, Home, Ruler } from "lucide-react";
 import { InquiryForm } from "../inquiry-form";
-import { getPublicListing, getPublicOrg, listPublicActiveListings } from "@/lib/services/listings";
-import { toE164Argentina } from "@/lib/integrations/whatsapp";
-import { formatMoney } from "@/lib/money";
+import { getPublicListing, getPublicOrg, listPublicActiveListings } from "@/backend/services/sales/listings";
+import { toE164Argentina } from "@/backend/integrations/whatsapp";
+import { formatMoney } from "@/shared/utils/money";
 import {
   LISTING_OPERATION_LABELS,
   UNIT_KIND_LABELS,
   type ListingOperation,
   type UnitKind,
-} from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
 import { ListingCard, SiteFooter, SiteHeader, WhatsAppFab } from "../site-parts";
 import { Slideshow } from "./slideshow";
 import "../../site.css";

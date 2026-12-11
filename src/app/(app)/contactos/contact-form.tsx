@@ -14,7 +14,7 @@ import {
   Input,
   Select,
   cn,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import {
   CONTACT_KIND_LABELS,
   CONTACT_KINDS,
@@ -22,12 +22,12 @@ import {
   DOC_TYPE_LABELS,
   TAX_STATUSES,
   TAX_STATUS_LABELS,
-} from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
 import {
   createContactAction,
   updateContactAction,
   type ContactFormState,
-} from "./actions";
+} from "@/backend/actions/contactos";
 
 export interface ContactFormValues {
   id?: string;

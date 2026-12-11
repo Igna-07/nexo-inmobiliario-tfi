@@ -2,8 +2,8 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { Alert, Button, Field, Input } from "@/components/ui";
-import { terminateLeaseAction, type FormState } from "../actions";
+import { Alert, Button, Field, Input } from "@/frontend/components/ui";
+import { terminateLeaseAction, type FormState } from "@/backend/actions/contratos";
 
 /**
  * Rescision de un contrato, con confirmacion explicita.

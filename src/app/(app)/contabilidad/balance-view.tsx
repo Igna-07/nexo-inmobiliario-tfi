@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { getTrialBalance } from "@/lib/services/accounting";
-import { formatMoney } from "@/lib/money";
-import { fromDateInput } from "@/lib/dates";
-import { ACCOUNT_TYPE_LABELS, type AccountType } from "@/lib/domain/enums";
-import { Alert, Card, CardBody, Field, Input, Button, Table, Td, Th, Tr } from "@/components/ui";
+import { getTrialBalance } from "@/backend/services/finance/accounting";
+import { formatMoney } from "@/shared/utils/money";
+import { fromDateInput } from "@/shared/utils/dates";
+import { ACCOUNT_TYPE_LABELS, type AccountType } from "@/shared/domain/enums";
+import { Alert, Card, CardBody, Field, Input, Button, Table, Td, Th, Tr } from "@/frontend/components/ui";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 

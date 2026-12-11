@@ -14,19 +14,19 @@ import {
   Field,
   Input,
   Select,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import {
   LISTING_OPERATIONS,
   LISTING_OPERATION_LABELS,
   LISTING_STATUSES,
   LISTING_STATUS_LABELS,
   CURRENCIES,
-} from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
 import {
   createListingAction,
   updateListingAction,
   type ListingState,
-} from "./actions";
+} from "@/backend/actions/publicaciones";
 import type {
   AgentOption,
   ListingFormValues,

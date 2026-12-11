@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus, Search, Wrench } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
+import { requireStaff } from "@/backend/auth/auth";
 import {
   getMaintenanceTotals,
   listRequests,
-} from "@/lib/services/maintenance";
-import { formatMoney } from "@/lib/money";
-import { formatDate } from "@/lib/dates";
-import { maintenanceDisplay, priorityDisplay } from "@/lib/domain/display";
+} from "@/backend/services/properties/maintenance";
+import { formatMoney } from "@/shared/utils/money";
+import { formatDate } from "@/shared/utils/dates";
+import { maintenanceDisplay, priorityDisplay } from "@/frontend/utils/display";
 import {
   COST_RESPONSIBILITY_LABELS,
   MAINTENANCE_PRIORITIES,
   MAINTENANCE_PRIORITY_LABELS,
-} from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
 import {
   Badge,
   Card,
@@ -27,7 +27,7 @@ import {
   Th,
   Tr,
   cn,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 
 export const metadata: Metadata = { title: "Mantenimiento" };
 

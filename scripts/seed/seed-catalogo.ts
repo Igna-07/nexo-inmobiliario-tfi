@@ -1,6 +1,6 @@
-import { db } from "@/lib/db";
-import { addDays, today } from "@/lib/dates";
-import { nextNumber } from "@/lib/services/numbering";
+import { db } from "@/backend/database/db";
+import { addDays, today } from "@/shared/utils/dates";
+import { nextNumber } from "@/backend/services/organization/numbering";
 
 /**
  * Catalogo de muestra para el sitio publico: doce propiedades mas, en distintos

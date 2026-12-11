@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Printer, Receipt } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { findOwnersToSettle } from "@/lib/services/settlements";
-import { formatMoney, sumBy } from "@/lib/money";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { findOwnersToSettle } from "@/backend/services/finance/settlements";
+import { formatMoney, sumBy } from "@/shared/utils/money";
 import {
   addPeriods,
   currentPeriod,
   formatDate,
   formatPeriod,
-} from "@/lib/dates";
-import { settlementDisplay } from "@/lib/domain/display";
+} from "@/shared/utils/dates";
+import { settlementDisplay } from "@/frontend/utils/display";
 import {
   Badge,
   Card,
@@ -24,10 +24,10 @@ import {
   Td,
   Th,
   Tr,
-} from "@/components/ui";
-import { VoidForm } from "@/components/void-form";
+} from "@/frontend/components/ui";
+import { VoidForm } from "@/frontend/components/void-form";
 import { SettlementRunPanel } from "./run-panel";
-import { voidSettlementAction } from "./actions";
+import { voidSettlementAction } from "@/backend/actions/liquidaciones";
 
 export const metadata: Metadata = { title: "Liquidaciones" };
 

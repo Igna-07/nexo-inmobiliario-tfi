@@ -10,7 +10,7 @@
 //
 //  2. SIN ENUMS: se usa String + union types de TypeScript. Los enums nativos
 //     no existen en SQLite y complican las migraciones en Postgres. Los valores
-//     validos viven en src/lib/domain/enums.ts, unica fuente de verdad.
+//     validos viven en src/shared/domain/enums.ts, unica fuente de verdad.
 //
 //  3. MULTI-TENANT: toda tabla de negocio lleva orgId. El aislamiento se aplica
 //     en la capa de acceso a datos, nunca en el componente de UI.
@@ -24,7 +24,7 @@
 
 generator client {
   provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  output   = "../src/backend/database/generated/prisma"
 }
 
 datasource db {

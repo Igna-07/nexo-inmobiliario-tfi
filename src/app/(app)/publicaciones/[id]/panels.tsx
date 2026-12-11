@@ -3,9 +3,9 @@
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Check, Copy, Pause, Play, Lock, X } from "lucide-react";
-import { Alert, Button } from "@/components/ui";
-import { changeListingStatusAction, type ListingState } from "../actions";
-import type { ListingStatus } from "@/lib/domain/enums";
+import { Alert, Button } from "@/frontend/components/ui";
+import { changeListingStatusAction, type ListingState } from "@/backend/actions/publicaciones";
+import type { ListingStatus } from "@/shared/domain/enums";
 
 /** Botones de cambio de estado del aviso. Cada uno es su propia mini-forma. */
 export function StatusPanel({

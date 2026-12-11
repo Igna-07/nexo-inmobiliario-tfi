@@ -3,12 +3,12 @@ import { Fragment } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { nextPeriod, previewLiquidation } from "@/lib/services/consortium";
-import { formatMoney, formatRate, toCents } from "@/lib/money";
-import { formatDate, formatPeriod, type Period } from "@/lib/dates";
-import { CONSORTIUM_EXPENSE_CATEGORIES, CONSORTIUM_EXPENSE_CATEGORY_LABELS } from "@/lib/domain/enums";
-import { Alert, Card, CardBody, CardHeader, Money, PageHeader, Table, Td, Th, Tr } from "@/components/ui";
+import { requireStaff } from "@/backend/auth/auth";
+import { nextPeriod, previewLiquidation } from "@/backend/services/consortium/consortium";
+import { formatMoney, formatRate, toCents } from "@/shared/utils/money";
+import { formatDate, formatPeriod, type Period } from "@/shared/utils/dates";
+import { CONSORTIUM_EXPENSE_CATEGORIES, CONSORTIUM_EXPENSE_CATEGORY_LABELS } from "@/shared/domain/enums";
+import { Alert, Card, CardBody, CardHeader, Money, PageHeader, Table, Td, Th, Tr } from "@/frontend/components/ui";
 import { IssueForm } from "./issue-form";
 
 export const metadata: Metadata = { title: "Liquidar expensas" };

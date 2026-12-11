@@ -16,9 +16,9 @@ import {
   Th,
   Tr,
   cn,
-} from "@/components/ui";
-import { importCsvAction, type ImportState } from "./actions";
-import type { ImportKind } from "@/lib/services/import";
+} from "@/frontend/components/ui";
+import { importCsvAction, type ImportState } from "@/backend/actions/importar";
+import type { ImportKind } from "@/backend/services/system/import";
 
 const KIND_LABELS: Record<ImportKind, string> = {
   CONTACTS: "Contactos (propietarios, inquilinos, garantes)",

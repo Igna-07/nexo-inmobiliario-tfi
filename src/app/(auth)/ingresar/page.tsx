@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { KeyRound, ShieldCheck, Smartphone } from "lucide-react";
-import { getSession, homeFor } from "@/lib/auth";
+import { getSession, homeFor } from "@/backend/auth/auth";
 import { PinForm } from "./pin-form";
 
 export const metadata: Metadata = {

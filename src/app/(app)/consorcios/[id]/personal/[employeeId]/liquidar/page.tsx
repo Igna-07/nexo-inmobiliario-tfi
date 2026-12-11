@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { previewPayslip } from "@/lib/services/payroll";
-import { currentPeriod, formatPeriod, type Period } from "@/lib/dates";
-import { formatMoney } from "@/lib/money";
-import { Card, CardBody, CardHeader, Money, PageHeader, Table, Td, Th, Tr } from "@/components/ui";
+import { requireStaff } from "@/backend/auth/auth";
+import { previewPayslip } from "@/backend/services/consortium/payroll";
+import { currentPeriod, formatPeriod, type Period } from "@/shared/utils/dates";
+import { formatMoney } from "@/shared/utils/money";
+import { Card, CardBody, CardHeader, Money, PageHeader, Table, Td, Th, Tr } from "@/frontend/components/ui";
 import { IssuePayslipForm } from "./issue-form";
 
 export const metadata: Metadata = { title: "Liquidar sueldo" };

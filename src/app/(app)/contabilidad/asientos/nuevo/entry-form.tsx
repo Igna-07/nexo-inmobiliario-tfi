@@ -3,9 +3,9 @@
 import { useActionState, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Trash2 } from "lucide-react";
-import { Alert, Button, Card, CardBody, Field, Input, Money, Select } from "@/components/ui";
-import { formatMoney, parseAmount } from "@/lib/money";
-import { createManualEntryAction, type ActionState } from "../../actions";
+import { Alert, Button, Card, CardBody, Field, Input, Money, Select } from "@/frontend/components/ui";
+import { formatMoney, parseAmount } from "@/shared/utils/money";
+import { createManualEntryAction, type ActionState } from "@/backend/actions/contabilidad";
 
 interface AccountOption {
   code: string;

@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
-import { Alert, Button, Field, Input } from "@/components/ui";
-import { signupAction, type SignupState } from "./actions";
+import { Alert, Button, Field, Input } from "@/frontend/components/ui";
+import { signupAction, type SignupState } from "@/backend/actions/registro";
 
 export function SignupForm() {
   const [state, formAction, pending] = useActionState<SignupState, FormData>(signupAction, {});

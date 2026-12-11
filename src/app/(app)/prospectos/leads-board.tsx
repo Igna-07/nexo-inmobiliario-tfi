@@ -3,17 +3,17 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Clock, User } from "lucide-react";
-import { formatMoney } from "@/lib/money";
-import { cn } from "@/components/ui";
+import { formatMoney } from "@/shared/utils/money";
+import { cn } from "@/frontend/components/ui";
 import {
   LEAD_STATUS_LABELS,
   UNIT_KIND_LABELS,
   type LeadStatus,
   type UnitKind,
-} from "@/lib/domain/enums";
-import { updateLeadStatusAction } from "./actions";
-import type { LeadListItem } from "@/lib/services/crm";
-import { LEAD_FUNNEL as FUNNEL } from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
+import { updateLeadStatusAction } from "@/backend/actions/prospectos";
+import type { LeadListItem } from "@/backend/services/sales/crm";
+import { LEAD_FUNNEL as FUNNEL } from "@/shared/domain/enums";
 
 /** Lo minimo que necesita una tarjeta: evita mandar el prospecto entero al cliente. */
 export type BoardLead = Pick<

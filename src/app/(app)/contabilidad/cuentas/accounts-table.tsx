@@ -2,9 +2,9 @@
 
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { Alert, Badge, Button, Input, Select, Table, Td, Th, Tr } from "@/components/ui";
-import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, type AccountType } from "@/lib/domain/enums";
-import { editAccountAction, toggleAccountActiveAction, type ActionState } from "../actions";
+import { Alert, Badge, Button, Input, Select, Table, Td, Th, Tr } from "@/frontend/components/ui";
+import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, type AccountType } from "@/shared/domain/enums";
+import { editAccountAction, toggleAccountActiveAction, type ActionState } from "@/backend/actions/contabilidad";
 
 export interface AccountRowData {
   id: string;

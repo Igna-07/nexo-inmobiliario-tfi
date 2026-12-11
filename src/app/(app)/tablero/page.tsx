@@ -11,16 +11,16 @@ import {
   TrendingUp,
   Wallet,
 } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { FINANCE_ROLES, SALES_ROLES } from "@/lib/domain/enums";
-import { getDashboard } from "@/lib/services/dashboard";
-import { getListingStats } from "@/lib/services/listings";
-import { getDealStats } from "@/lib/services/deals";
-import { countOpenLeads } from "@/lib/services/crm";
-import { formatArgDateTime, listAgenda } from "@/lib/services/agenda";
-import { ACTIVITY_KIND_LABELS } from "@/lib/domain/enums";
-import { formatMoney } from "@/lib/money";
-import { addDays, formatDate, formatPeriod, formatPeriodShort, daysBetween, today } from "@/lib/dates";
+import { requireStaff } from "@/backend/auth/auth";
+import { FINANCE_ROLES, SALES_ROLES } from "@/shared/domain/enums";
+import { getDashboard } from "@/backend/services/reports/dashboard";
+import { getListingStats } from "@/backend/services/sales/listings";
+import { getDealStats } from "@/backend/services/sales/deals";
+import { countOpenLeads } from "@/backend/services/sales/crm";
+import { formatArgDateTime, listAgenda } from "@/backend/services/sales/agenda";
+import { ACTIVITY_KIND_LABELS } from "@/shared/domain/enums";
+import { formatMoney } from "@/shared/utils/money";
+import { addDays, formatDate, formatPeriod, formatPeriodShort, daysBetween, today } from "@/shared/utils/dates";
 import {
   Badge,
   Card,
@@ -36,11 +36,11 @@ import {
   Td,
   Th,
   Tr,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import { BillingChart } from "./billing-chart";
-import { dismissNotificationAction } from "./actions";
-import { db } from "@/lib/db";
-import { getLeaseRisks } from "@/lib/services/risk";
+import { dismissNotificationAction } from "@/backend/actions/tablero";
+import { db } from "@/backend/database/db";
+import { getLeaseRisks } from "@/backend/services/rentals/risk";
 
 export const metadata: Metadata = { title: "Tablero" };
 

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { KeyRound, UserPlus, Users } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { formatDate } from "@/lib/dates";
-import { formatMoney } from "@/lib/money";
-import { listTenants, tenantTotals } from "@/lib/services/tenants";
+import { requireStaff } from "@/backend/auth/auth";
+import { formatDate } from "@/shared/utils/dates";
+import { formatMoney } from "@/shared/utils/money";
+import { listTenants, tenantTotals } from "@/backend/services/rentals/tenants";
 import {
   Badge,
   Card,
@@ -20,7 +20,7 @@ import {
   Th,
   Tr,
   cn,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import { PinButton } from "./pin-button";
 
 export const metadata: Metadata = { title: "Inquilinos" };

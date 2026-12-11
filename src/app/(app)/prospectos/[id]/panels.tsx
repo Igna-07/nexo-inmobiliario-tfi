@@ -13,19 +13,19 @@ import {
   Field,
   Input,
   Select,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import {
   ACTIVITY_KINDS,
   ACTIVITY_KIND_LABELS,
   LEAD_STATUSES,
   LEAD_STATUS_LABELS,
-} from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
 import {
   addActivityAction,
   convertLeadAction,
   updateLeadStatusAction,
   type CrmState,
-} from "../actions";
+} from "@/backend/actions/prospectos";
 
 /** Cambio de etapa del embudo. */
 export function StatusForm({

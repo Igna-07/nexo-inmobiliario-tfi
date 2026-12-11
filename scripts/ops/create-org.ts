@@ -1,8 +1,8 @@
 import "dotenv/config";
 import { randomInt } from "node:crypto";
 import { parseArgs } from "node:util";
-import { hashPassword } from "@/lib/password";
-import { createOrganization } from "@/lib/services/onboarding";
+import { hashPassword } from "@/backend/auth/password";
+import { createOrganization } from "@/backend/services/organization/onboarding";
 
 /**
  * Alta de una inmobiliaria real (piloto), sin datos de demostracion.

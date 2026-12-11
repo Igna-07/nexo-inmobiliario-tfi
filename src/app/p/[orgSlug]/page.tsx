@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, MapPin } from "lucide-react";
-import { getPublicOrg, listPublicActiveListings } from "@/lib/services/listings";
-import { toE164Argentina } from "@/lib/integrations/whatsapp";
+import { getPublicOrg, listPublicActiveListings } from "@/backend/services/sales/listings";
+import { toE164Argentina } from "@/backend/integrations/whatsapp";
 import { ListingCard, SiteFooter, SiteHeader, WhatsAppFab, firstPhoto } from "./site-parts";
 import "../site.css";
 

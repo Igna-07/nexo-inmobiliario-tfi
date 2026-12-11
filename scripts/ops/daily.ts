@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { runDaily } from "@/lib/services/daily-run";
+import { runDaily } from "@/backend/services/system/daily-run";
 
 /**
  * Corrida diaria desde la terminal. La logica vive en `runDaily`, que es la

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, KeyRound } from "lucide-react";
-import { requireSession } from "@/lib/auth";
-import { Card, CardBody, CardHeader } from "@/components/ui";
+import { requireSession } from "@/backend/auth/auth";
+import { Card, CardBody, CardHeader } from "@/frontend/components/ui";
 import { ChangePasswordForm } from "./change-password-form";
 
 export const metadata: Metadata = { title: "Cambiar contrasena" };

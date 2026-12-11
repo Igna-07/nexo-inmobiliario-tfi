@@ -14,14 +14,14 @@ import {
   Input,
   Select,
   cn,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import {
   UNIT_KINDS,
   UNIT_KIND_LABELS,
   UNIT_STATUSES,
   UNIT_STATUS_LABELS,
-} from "@/lib/domain/enums";
-import { createUnitAction, updateUnitAction, type FormState } from "./actions";
+} from "@/shared/domain/enums";
+import { createUnitAction, updateUnitAction, type FormState } from "@/backend/actions/inmuebles";
 import type { OwnerOption, UnitFormValues } from "./form-values";
 
 export function UnitForm({

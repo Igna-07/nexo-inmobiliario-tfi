@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Bath, BedDouble, Car, ImageOff, MessageSquare, Ruler } from "lucide-react";
-import { formatMoney } from "@/lib/money";
-import { LISTING_OPERATION_LABELS, type ListingOperation } from "@/lib/domain/enums";
-import type { listPublicActiveListings } from "@/lib/services/listings";
+import { formatMoney } from "@/shared/utils/money";
+import { LISTING_OPERATION_LABELS, type ListingOperation } from "@/shared/domain/enums";
+import type { listPublicActiveListings } from "@/backend/services/sales/listings";
 
 /** Piezas del sitio publico compartidas por el catalogo y la ficha. */
 

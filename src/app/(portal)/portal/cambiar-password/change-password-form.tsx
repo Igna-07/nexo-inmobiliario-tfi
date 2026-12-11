@@ -2,8 +2,8 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { Alert, Button, Field, Input } from "@/components/ui";
-import { changePasswordAction, type ChangePasswordState } from "./actions";
+import { Alert, Button, Field, Input } from "@/frontend/components/ui";
+import { changePasswordAction, type ChangePasswordState } from "@/backend/actions/portal-password";
 
 export function ChangePasswordForm() {
   const [state, formAction] = useActionState<ChangePasswordState, FormData>(

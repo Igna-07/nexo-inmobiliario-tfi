@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { toCents } from "@/lib/money";
-import { PageHeader } from "@/components/ui";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { toCents } from "@/shared/utils/money";
+import { PageHeader } from "@/frontend/components/ui";
 import { ConsortiumForm } from "../../consortium-form";
 
 export const metadata: Metadata = { title: "Editar consorcio" };

@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { toDateInput } from "@/lib/dates";
-import { isLiveLease } from "@/lib/services/leases";
-import { LEASE_STATUS_LABELS, type LeaseStatus } from "@/lib/domain/enums";
-import { Alert, LinkButton, PageHeader } from "@/components/ui";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { toDateInput } from "@/shared/utils/dates";
+import { isLiveLease } from "@/backend/services/rentals/leases";
+import { LEASE_STATUS_LABELS, type LeaseStatus } from "@/shared/domain/enums";
+import { Alert, LinkButton, PageHeader } from "@/frontend/components/ui";
 import { LeaseForm } from "../../lease-form";
 
 export const metadata: Metadata = { title: "Editar contrato" };

@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { db } from "@/backend/database/db";
 import {
   parseWebhook,
   verifyWebhookSignature,
-} from "@/lib/integrations/whatsapp";
-import { decryptSecrets } from "@/lib/crypto";
-import { applyStatusUpdate } from "@/lib/services/dispatcher";
-import { handleInboundMessage } from "@/lib/services/bot";
-import type { WhatsAppSecrets } from "@/lib/integrations/registry";
+} from "@/backend/integrations/whatsapp";
+import { decryptSecrets } from "@/backend/auth/crypto";
+import { applyStatusUpdate } from "@/backend/services/messaging/dispatcher";
+import { handleInboundMessage } from "@/backend/services/messaging/bot";
+import type { WhatsAppSecrets } from "@/backend/integrations/registry";
 
 /**
  * Webhook de WhatsApp.

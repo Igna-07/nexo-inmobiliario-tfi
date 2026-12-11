@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Building2, Plus, Search } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { listProperties } from "@/lib/services/portfolio";
-import { formatMoney, sumBy } from "@/lib/money";
-import { PROPERTY_KIND_LABELS, type PropertyKind } from "@/lib/domain/enums";
+import { requireStaff } from "@/backend/auth/auth";
+import { listProperties } from "@/backend/services/properties/portfolio";
+import { formatMoney, sumBy } from "@/shared/utils/money";
+import { PROPERTY_KIND_LABELS, type PropertyKind } from "@/shared/domain/enums";
 import {
   Badge,
   Card,
@@ -18,7 +18,7 @@ import {
   Td,
   Th,
   Tr,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 
 export const metadata: Metadata = { title: "Inmuebles" };
 

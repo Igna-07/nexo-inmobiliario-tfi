@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { toDateInput, today } from "@/lib/dates";
-import { PageHeader } from "@/components/ui";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { toDateInput, today } from "@/shared/utils/dates";
+import { PageHeader } from "@/frontend/components/ui";
 import { EntryForm } from "./entry-form";
 
 export const metadata: Metadata = { title: "Asiento manual" };

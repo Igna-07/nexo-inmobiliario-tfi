@@ -1,5 +1,5 @@
-import { INBOX_FILTERS, type InboxFilter } from "@/lib/domain/automation-enums";
-import type { UserRole } from "@/lib/domain/enums";
+import { INBOX_FILTERS, type InboxFilter } from "@/shared/domain/automation-enums";
+import type { UserRole } from "@/shared/domain/enums";
 
 /**
  * Filtro por defecto de la bandeja: un vendedor arranca viendo lo suyo, un

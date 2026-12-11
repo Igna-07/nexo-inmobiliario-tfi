@@ -8,8 +8,8 @@ import {
   LineChart,
   PiggyBank,
 } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { Card } from "@/components/ui";
+import { requireStaff } from "@/backend/auth/auth";
+import { Card } from "@/frontend/components/ui";
 
 export const metadata: Metadata = { title: "Reportes" };
 

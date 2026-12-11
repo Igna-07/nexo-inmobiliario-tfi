@@ -1,6 +1,6 @@
 import "dotenv/config";
-import { db } from "@/lib/db";
-import { formatDate } from "@/lib/dates";
+import { db } from "@/backend/database/db";
+import { formatDate } from "@/shared/utils/dates";
 
 /** Muestra que hay en la cola de salida y por que. */
 async function main() {

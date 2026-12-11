@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireStaff } from "@/lib/auth";
-import { getLedger } from "@/lib/services/accounting";
-import { formatMoney } from "@/lib/money";
-import { formatDate, fromDateInput } from "@/lib/dates";
-import { ACCOUNT_TYPE_LABELS, type AccountType } from "@/lib/domain/enums";
-import { Alert, Card, CardBody, CardHeader, Field, Input, Button, EmptyState, PageHeader, Table, Td, Th, Tr } from "@/components/ui";
+import { requireStaff } from "@/backend/auth/auth";
+import { getLedger } from "@/backend/services/finance/accounting";
+import { formatMoney } from "@/shared/utils/money";
+import { formatDate, fromDateInput } from "@/shared/utils/dates";
+import { ACCOUNT_TYPE_LABELS, type AccountType } from "@/shared/domain/enums";
+import { Alert, Card, CardBody, CardHeader, Field, Input, Button, EmptyState, PageHeader, Table, Td, Th, Tr } from "@/frontend/components/ui";
 
 export const metadata: Metadata = { title: "Mayor de cuenta" };
 

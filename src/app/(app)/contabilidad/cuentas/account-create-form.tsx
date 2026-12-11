@@ -2,9 +2,9 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { Alert, Button, Card, CardBody, CardHeader, Field, Input, Select } from "@/components/ui";
-import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, type AccountType } from "@/lib/domain/enums";
-import { createAccountAction, type ActionState } from "../actions";
+import { Alert, Button, Card, CardBody, CardHeader, Field, Input, Select } from "@/frontend/components/ui";
+import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, type AccountType } from "@/shared/domain/enums";
+import { createAccountAction, type ActionState } from "@/backend/actions/contabilidad";
 
 export function AccountCreateForm() {
   const [state, formAction] = useActionState<ActionState, FormData>(createAccountAction, {});

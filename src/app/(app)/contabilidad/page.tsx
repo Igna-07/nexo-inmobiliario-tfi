@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ListTree, PlusCircle } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { PageHeader, LinkButton, cn } from "@/components/ui";
+import { requireStaff } from "@/backend/auth/auth";
+import { PageHeader, LinkButton, cn } from "@/frontend/components/ui";
 import { FondosView } from "./fondos-view";
 import { BalanceView } from "./balance-view";
 import { ResultadosView } from "./resultados-view";

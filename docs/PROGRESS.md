@@ -114,7 +114,7 @@ descuadre que hay que explicarle a un propietario. Rango seguro en memoria:
 ### 2. Sin enums nativos: `String` en base + union types en TypeScript
 
 SQLite no tiene enums y en Postgres complican las migraciones. Los valores
-válidos viven en `src/lib/domain/enums.ts`, que es la única fuente de verdad y
+válidos viven en `src/shared/domain/enums.ts`, que es la única fuente de verdad y
 además provee las etiquetas en castellano.
 
 ### 3. `payableTo` en cada renglón de la cuota
@@ -170,7 +170,7 @@ calcular.
 ### 9. Reparto de condominio por resto mayor
 
 Un alquiler de $100.000 entre tres condóminos al 33,33% deja un centavo
-huérfano. `distribute()` en `src/lib/money.ts` reparte la parte entera y asigna
+huérfano. `distribute()` en `src/shared/utils/money.ts` reparte la parte entera y asigna
 los sobrantes de a uno a los restos decimales más altos, garantizando que la
 suma sea exactamente el total.
 
@@ -252,7 +252,7 @@ toda la pantalla, así que las vistas de conciliación llevan precisión complet
 
 Un CUIT mal tipeado que entra al sistema reaparece meses después en una factura
 electrónica rechazada por ARCA, y para entonces nadie se acuerda de dónde salió.
-`isValidCuit` en `src/lib/validation/contact.ts` calcula el módulo 11 con los
+`isValidCuit` en `src/shared/validation/contact.ts` calcula el módulo 11 con los
 pesos oficiales. Probado contra CUITs reales de AFIP e YPF.
 
 ### 21. La validación vive en el servidor, dentro de la Server Action
@@ -389,7 +389,7 @@ desarrollo somos nosotros. Y un BSP cobra margen sobre CADA mensaje, que con
 cientos de inmobiliarias enviando avisos todos los meses sería el costo variable
 más grande del producto. La infraestructura de la Cloud API es gratis; solo se
 paga a Meta por plantilla. Toda la superficie de Meta vive en
-`src/lib/integrations/whatsapp.ts`, así que cambiar a un BSP es reimplementar
+`src/backend/integrations/whatsapp.ts`, así que cambiar a un BSP es reimplementar
 una interfaz.
 
 ### 33. El 1/10/2026 cambia el costo del bot
@@ -548,7 +548,7 @@ un operador que revisa una queja no puede auditar la respuesta.
 ### 56. Contabilidad: método del agente en bruto, con barrido a cuenta propia
 
 Cada cuota, cobro, liquidación, pago de liquidación y orden de trabajo genera su
-asiento **en la misma transacción** que el documento (`src/lib/services/accounting.ts`).
+asiento **en la misma transacción** que el documento (`src/backend/services/finance/accounting.ts`).
 Todo peso que pasa a ser de la inmobiliaria (honorarios, punitorios, conceptos
 propios, reparaciones recuperadas) sale de la cuenta de terceros en el mismo
 asiento: si quedara ahí, la cuenta de terceros mezclaría plata propia con ajena
@@ -582,7 +582,7 @@ agosto. Ahora cada parte rendida es una fila `SettledShare`, única por
 aunque dos operadores liquiden a la vez. `settledAt` pasa a significar "rendida a
 todos sus titulares". `scripts/ops/backfill-settled-shares.ts` reconstruye el sellado
 de liquidaciones emitidas antes del cambio (se corre una vez al migrar una base
-existente). `scripts/tests/test-settlements.ts` controla los invariantes.
+existente). `tests/test-settlements.ts` controla los invariantes.
 
 ### 60. Cada peso es de quien era titular el día del cobro
 
@@ -619,7 +619,7 @@ un inquilino que no pagó.
 
 Prisma no impide guardar una referencia a un contacto, usuario o publicación
 de OTRA inmobiliaria: la clave foránea existe igual. `findForeignRef`
-(`src/lib/services/org-refs.ts`) lo verifica en publicaciones, prospectos,
+(`src/backend/services/organization/org-refs.ts`) lo verifica en publicaciones, prospectos,
 agenda y operaciones. Lo encontró la revisión, no los tests.
 
 ### 65. Desactivar un acceso corta las sesiones abiertas
@@ -899,7 +899,7 @@ editables; acceso al portal reactivable.
 | D23 | Mercado Pago: el tramo "consultar el pago en la API" no se probó contra Mercado Pago real (no hay credenciales ni red en desarrollo). Firma, idempotencia y caminos de error sí están probados | Medio | al cargar credenciales |
 | D24 | ~~Fotos solo por URL~~ **CERRADA**: subida desde el formulario (varias, portada, cámara del celular), validada por bytes, a disco o a Spaces/S3 | — | ✅ |
 | D25 | ~~Unidades en venta en la ocupación~~ **CERRADA**: una unidad a la venta y sin inquilino no cuenta como vacante | — | ✅ |
-| D26 | `scripts/tests/test-accounting.ts` deja un cobro anulado en la base en cada corrida (efecto financiero neto cero) | Bajo | — |
+| D26 | `tests/test-accounting.ts` deja un cobro anulado en la base en cada corrida (efecto financiero neto cero) | Bajo | — |
 | D27 | ~~Sueldos CCT 589/10~~ **CERRADA**: empleados, recibo de haberes (antigüedad, adicionales, SAC, descuentos) y gastos del rubro 1 automáticos. Falta: vacaciones, horas extra y liquidación final | Bajo | Fase 7.1c |
 | D28 | ~~Expensas en el portal y por email~~ **CERRADA**: el propietario ve sus unidades, saldo y liquidaciones en el portal; "Enviar por email" encola un aviso por unidad (deduplicado, con reintentos) | — | ✅ |
 | D29 | Consorcios: el fondo de reserva se acumula por lo liquidado (devengado), no por lo cobrado. Si una unidad no paga, el fondo informado es mayor que la plata efectivamente reservada | Bajo | Fase 7.1b |
@@ -912,39 +912,7 @@ editables; acceso al portal reactivable.
 
 ## Mapa del código
 
-```
-prisma/schema.prisma            modelos + migraciones versionadas
-src/lib/
-  money.ts / dates.ts           aritmética en centavos, fechas civiles UTC
-  auth.ts                       sesión, guards por rol, revocación de sesiones
-  navigation.ts                 barra lateral: Inicio, Comercial, Administración...
-  domain/enums.ts, display.ts   ÚNICA fuente de verdad de estados y sus colores
-  integrations/                 whatsapp.ts, mercadopago.ts, llm.ts, registry.ts
-  services/
-    listings.ts                 publicaciones, cruce con búsquedas, cara pública
-    crm.ts / deals.ts / agenda.ts  prospectos, operaciones, agenda
-    index-engine.ts             motor de ajuste (ICL/IPC/UVA)
-    billing.ts / collections.ts devengo, punitorios, cobranza en cascada
-    settlements.ts / ownership.ts  liquidación por condómino y titularidad con vigencia
-    accounting.ts               partida doble, fondos de terceros, balances
-    reports.ts                  reportes + toCsv
-    daily-run.ts                corrida diaria (terminal y cron)
-    org-refs.ts                 verificación de ids del cliente contra la organización
-src/app/
-  (app)/                        panel: tablero, agenda, publicaciones, prospectos,
-                                operaciones, contratos, cobranzas, liquidaciones,
-                                mantenimiento, inmuebles, contactos, reportes,
-                                contabilidad, índices, automatizaciones...
-  (portal)/                     portales de inquilino y propietario
-  (print)/                      recibo, liquidación, estado de cuenta (A4)
-  p/[orgSlug]/                  sitio público, ficha y consulta online (sin sesión)
-  feed/[orgSlug]/               feed XML para portales
-  api/cron/daily, api/webhooks/ whatsapp y mercadopago
-scripts/
-  seed.ts + seed-comercial.ts   cartera de demostración completa
-  verify-*.ts                   auditorías contra la base real
-  test-*.ts                     las 11 suites de `npm run test`
-```
+Está en el [README](../README.md#estructura), para mantenerlo en un solo lugar.
 
 ---
 

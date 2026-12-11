@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { requireSession } from "@/lib/auth";
-import { isStaffRole } from "@/lib/domain/enums";
-import { ownerSeesLiquidation } from "@/lib/services/consortium";
-import { db } from "@/lib/db";
-import { formatMoney, toCents } from "@/lib/money";
-import { formatDate, formatDateLong, formatPeriod } from "@/lib/dates";
+import { requireSession } from "@/backend/auth/auth";
+import { isStaffRole } from "@/shared/domain/enums";
+import { ownerSeesLiquidation } from "@/backend/services/consortium/consortium";
+import { db } from "@/backend/database/db";
+import { formatMoney, toCents } from "@/shared/utils/money";
+import { formatDate, formatDateLong, formatPeriod } from "@/shared/utils/dates";
 import {
   CONSORTIUM_EXPENSE_CATEGORIES,
   CONSORTIUM_EXPENSE_CATEGORY_LABELS,
-} from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
 import {
   DocumentBlock,
   DocumentCell,
@@ -20,7 +20,7 @@ import {
   DocumentTable,
   DocumentTotal,
   PrintBar,
-} from "@/components/print";
+} from "@/frontend/components/print/print";
 
 export const metadata: Metadata = { title: "Liquidacion de expensas" };
 

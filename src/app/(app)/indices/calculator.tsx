@@ -13,8 +13,8 @@ import {
   Input,
   Money,
   Select,
-} from "@/components/ui";
-import { calculateAdjustmentAction, type CalcState } from "./actions";
+} from "@/frontend/components/ui";
+import { calculateAdjustmentAction, type CalcState } from "@/backend/actions/indices";
 
 /**
  * Calculadora de ajuste.

@@ -3,9 +3,9 @@
 import { useActionState, useEffect, useRef, type KeyboardEvent } from "react";
 import { useFormStatus } from "react-dom";
 import { Send } from "lucide-react";
-import { Alert, Button } from "@/components/ui";
-import { WHATSAPP_WINDOW_HOURS } from "@/lib/domain/automation-enums";
-import { replyAction, type ChatState } from "./actions";
+import { Alert, Button } from "@/frontend/components/ui";
+import { WHATSAPP_WINDOW_HOURS } from "@/shared/domain/automation-enums";
+import { replyAction, type ChatState } from "@/backend/actions/conversaciones";
 
 /**
  * Caja de texto para responder.

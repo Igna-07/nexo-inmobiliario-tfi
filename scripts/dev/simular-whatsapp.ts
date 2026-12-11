@@ -1,6 +1,6 @@
 import "dotenv/config";
-import { db } from "@/lib/db";
-import { handleInboundMessage } from "@/lib/services/bot";
+import { db } from "@/backend/database/db";
+import { handleInboundMessage } from "@/backend/services/messaging/bot";
 
 /**
  * Simula un mensaje entrante de WhatsApp, como si llegara por el webhook de

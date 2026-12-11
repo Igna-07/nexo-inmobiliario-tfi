@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { requirePageRole } from "@/lib/auth";
-import { SALES_ROLES } from "@/lib/domain/enums";
-import { getUnitTree } from "@/lib/services/tenants";
-import { PageHeader } from "@/components/ui";
+import { requirePageRole } from "@/backend/auth/auth";
+import { SALES_ROLES } from "@/shared/domain/enums";
+import { getUnitTree } from "@/backend/services/rentals/tenants";
+import { PageHeader } from "@/frontend/components/ui";
 import { TenantForm } from "./tenant-form";
 
 export const metadata: Metadata = { title: "Nuevo inquilino" };

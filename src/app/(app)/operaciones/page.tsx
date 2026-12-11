@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Handshake, Plus, Search } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { getDealStats, listDeals } from "@/lib/services/deals";
-import { formatMoney } from "@/lib/money";
-import { formatDate } from "@/lib/dates";
-import { dealDisplay } from "@/lib/domain/display";
+import { requireStaff } from "@/backend/auth/auth";
+import { getDealStats, listDeals } from "@/backend/services/sales/deals";
+import { formatMoney } from "@/shared/utils/money";
+import { formatDate } from "@/shared/utils/dates";
+import { dealDisplay } from "@/frontend/utils/display";
 import {
   DEAL_STATUS_LABELS,
   DEAL_STATUSES,
   LISTING_OPERATION_LABELS,
   LISTING_OPERATIONS,
   type ListingOperation,
-} from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
 import {
   Badge,
   Card,
@@ -28,7 +28,7 @@ import {
   Th,
   Tr,
   cn,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 
 export const metadata: Metadata = { title: "Operaciones" };
 

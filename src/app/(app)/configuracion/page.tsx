@@ -1,14 +1,14 @@
-import { appUrl } from "@/lib/app-url";
+import { appUrl } from "@/backend/utils/app-url";
 import type { Metadata } from "next";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { listIntegrations } from "@/lib/integrations/registry";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { listIntegrations } from "@/backend/integrations/registry";
 import {
   INTEGRATION_PROVIDERS,
   type IntegrationProvider,
-} from "@/lib/domain/automation-enums";
-import { formatDate } from "@/lib/dates";
-import { Alert, Card, CardBody, CardHeader, PageHeader } from "@/components/ui";
+} from "@/shared/domain/automation-enums";
+import { formatDate } from "@/shared/utils/dates";
+import { Alert, Card, CardBody, CardHeader, PageHeader } from "@/frontend/components/ui";
 import { IntegrationCard, type IntegrationState } from "./integration-card";
 import { OrgDefaultsForm } from "./org-form";
 

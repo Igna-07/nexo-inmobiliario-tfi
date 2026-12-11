@@ -1,16 +1,16 @@
-import { appUrl } from "@/lib/app-url";
+import { appUrl } from "@/backend/utils/app-url";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, MessageSquare, Pencil, Home } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { getLead } from "@/lib/services/crm";
-import { matchListingsForLead } from "@/lib/services/listings";
-import { toE164Argentina } from "@/lib/integrations/whatsapp";
-import { formatMoney } from "@/lib/money";
-import { formatDate } from "@/lib/dates";
-import { leadDisplay } from "@/lib/domain/display";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { getLead } from "@/backend/services/sales/crm";
+import { matchListingsForLead } from "@/backend/services/sales/listings";
+import { toE164Argentina } from "@/backend/integrations/whatsapp";
+import { formatMoney } from "@/shared/utils/money";
+import { formatDate } from "@/shared/utils/dates";
+import { leadDisplay } from "@/frontend/utils/display";
 import {
   ACTIVITY_KIND_LABELS,
   LEAD_SOURCE_LABELS,
@@ -20,7 +20,7 @@ import {
   type ActivityKind,
   type LeadSource,
   type ListingOperation,
-} from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
 import {
   Badge,
   Card,
@@ -30,7 +30,7 @@ import {
   LinkButton,
   Money,
   PageHeader,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import { ActivityForm, ConvertPanel, StatusForm } from "./panels";
 import { HandOffForm, ReturnForm } from "./closer-forms";
 

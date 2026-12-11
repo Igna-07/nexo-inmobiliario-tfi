@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { USER_ROLE_LABELS, type UserRole } from "@/lib/domain/enums";
-import { Card, CardBody, CardHeader, PageHeader } from "@/components/ui";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { USER_ROLE_LABELS, type UserRole } from "@/shared/domain/enums";
+import { Card, CardBody, CardHeader, PageHeader } from "@/frontend/components/ui";
 import { ChangePasswordForm } from "../../(portal)/portal/cambiar-password/change-password-form";
 import { TwoFactor } from "./two-factor";
 

@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { SignJWT } from "jose";
-import { db } from "@/lib/db";
+import { db } from "@/backend/database/db";
 
 /**
  * Emite una cookie de sesion valida para pruebas de humo desde la terminal.

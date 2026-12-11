@@ -3,8 +3,8 @@
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { RefreshCw } from "lucide-react";
-import { Alert, Button } from "@/components/ui";
-import { importSeriesAction, type ActionState } from "./actions";
+import { Alert, Button } from "@/frontend/components/ui";
+import { importSeriesAction, type ActionState } from "@/backend/actions/indices";
 
 /**
  * Actualiza las series desde el BCRA.

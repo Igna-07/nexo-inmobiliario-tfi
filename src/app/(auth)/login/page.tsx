@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { getSession } from "@/backend/auth/auth";
 import Link from "next/link";
-import { signupOpen } from "@/lib/services/onboarding";
+import { signupOpen } from "@/backend/services/organization/onboarding";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Ingresar" };

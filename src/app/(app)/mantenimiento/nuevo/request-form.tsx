@@ -13,14 +13,14 @@ import {
   Field,
   Input,
   Select,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import {
   COST_RESPONSIBILITIES,
   COST_RESPONSIBILITY_LABELS,
   MAINTENANCE_PRIORITIES,
   MAINTENANCE_PRIORITY_LABELS,
-} from "@/lib/domain/enums";
-import { createRequestAction, type MaintenanceState } from "../actions";
+} from "@/shared/domain/enums";
+import { createRequestAction, type MaintenanceState } from "@/backend/actions/mantenimiento";
 
 export function RequestForm({
   units,

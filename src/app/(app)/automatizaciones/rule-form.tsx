@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Alert, Button, Card, CardBody, Field, Input, Select, inputClasses } from "@/components/ui";
+import { Alert, Button, Card, CardBody, Field, Input, Select, inputClasses } from "@/frontend/components/ui";
 import {
   AUDIENCE_LABELS,
   AUTOMATION_EVENT_LABELS,
@@ -10,8 +10,8 @@ import {
   WIRED_EVENTS,
   type Audience,
   type AutomationEvent,
-} from "@/lib/domain/automation-enums";
-import { saveRuleAction, type AutomationState } from "./actions";
+} from "@/shared/domain/automation-enums";
+import { saveRuleAction, type AutomationState } from "@/backend/actions/automatizaciones";
 
 export interface RuleValues {
   ruleId: string;

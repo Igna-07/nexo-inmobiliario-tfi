@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
-import { destroySession, getSession } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { Sidebar } from "@/components/sidebar";
-import { SearchPalette } from "@/components/search-palette";
+import { destroySession, getSession } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { Sidebar } from "@/frontend/components/layout/sidebar";
+import { SearchPalette } from "@/frontend/components/search-palette";
 import {
   USER_ROLE_LABELS,
   isStaffRole,
   type UserRole,
-} from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
 
 /**
  * Shell del panel interno.

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
-import { findIntegration, type MercadoPagoConfig, type MercadoPagoSecrets } from "@/lib/integrations/registry";
-import { getPayment, leaseIdFromReference, verifyWebhookSignature } from "@/lib/integrations/mercadopago";
-import { registerPayment } from "@/lib/services/collections";
-import { startOfDayUTC } from "@/lib/dates";
+import { db } from "@/backend/database/db";
+import { findIntegration, type MercadoPagoConfig, type MercadoPagoSecrets } from "@/backend/integrations/registry";
+import { getPayment, leaseIdFromReference, verifyWebhookSignature } from "@/backend/integrations/mercadopago";
+import { registerPayment } from "@/backend/services/finance/collections";
+import { startOfDayUTC } from "@/shared/utils/dates";
 
 /**
  * Webhook de Mercado Pago: registra como cobro cada pago aprobado de un link

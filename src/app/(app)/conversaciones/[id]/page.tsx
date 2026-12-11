@@ -2,17 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Wrench } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { arDay, daysBetween, formatClock, formatDate } from "@/lib/dates";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { arDay, daysBetween, formatClock, formatDate } from "@/shared/utils/dates";
 import {
   CONVERSATION_HANDLER_LABELS,
   WHATSAPP_WINDOW_HOURS,
   canUseChats,
   canWriteChat,
   type ConversationHandler,
-} from "@/lib/domain/automation-enums";
-import { Badge, Card, CardBody, CardHeader } from "@/components/ui";
+} from "@/shared/domain/automation-enums";
+import { Badge, Card, CardBody, CardHeader } from "@/frontend/components/ui";
 import { getTeamUsers, InboxList } from "../inbox-list";
 import { LiveRefresh } from "../live-refresh";
 import { ChatScroll } from "../chat-scroll";

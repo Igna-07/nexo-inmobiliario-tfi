@@ -1,10 +1,10 @@
-import { appUrl } from "@/lib/app-url";
+import { appUrl } from "@/backend/utils/app-url";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarDays } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { calendarToken } from "@/lib/services/calendar";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { calendarToken } from "@/backend/services/sales/calendar";
 import {
   formatArgDateTime,
   listAgenda,
@@ -15,9 +15,9 @@ import {
   toArgDateTimeLocal,
   type AgendaBuckets,
   type AgendaItem,
-} from "@/lib/services/agenda";
-import { ACTIVITY_KIND_LABELS, type ActivityKind } from "@/lib/domain/enums";
-import { Badge, Card, CardBody, CardHeader, EmptyState, PageHeader, cn } from "@/components/ui";
+} from "@/backend/services/sales/agenda";
+import { ACTIVITY_KIND_LABELS, type ActivityKind } from "@/shared/domain/enums";
+import { Badge, Card, CardBody, CardHeader, EmptyState, PageHeader, cn } from "@/frontend/components/ui";
 import { QuickAddForm } from "./quick-add-form";
 import { ItemActions } from "./item-actions";
 import { ResponsibleFilter } from "./responsible-filter";

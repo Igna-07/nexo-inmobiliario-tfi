@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { requireSession } from "@/lib/auth";
-import { isStaffRole } from "@/lib/domain/enums";
-import { tenantOwnsPayment } from "@/lib/services/portal";
-import { db } from "@/lib/db";
-import { formatMoney, sumBy } from "@/lib/money";
-import { formatDate, formatDateLong, formatPeriod } from "@/lib/dates";
+import { requireSession } from "@/backend/auth/auth";
+import { isStaffRole } from "@/shared/domain/enums";
+import { tenantOwnsPayment } from "@/backend/services/rentals/portal";
+import { db } from "@/backend/database/db";
+import { formatMoney, sumBy } from "@/shared/utils/money";
+import { formatDate, formatDateLong, formatPeriod } from "@/shared/utils/dates";
 import {
   PAYMENT_METHOD_LABELS,
   type PaymentMethod,
-} from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
 import {
   DocumentBlock,
   DocumentCell,
@@ -19,7 +19,7 @@ import {
   DocumentTable,
   DocumentTotal,
   PrintBar,
-} from "@/components/print";
+} from "@/frontend/components/print/print";
 
 export const metadata: Metadata = { title: "Recibo" };
 

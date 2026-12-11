@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { PageHeader } from "@/components/ui";
+import { requireStaff } from "@/backend/auth/auth";
+import { PageHeader } from "@/frontend/components/ui";
 import { ReconPanel } from "./recon-panel";
 
 export const metadata: Metadata = { title: "Conciliacion bancaria" };

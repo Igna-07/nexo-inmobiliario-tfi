@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { getBearerSession } from "@/lib/auth";
-import { getTenantPortal } from "@/lib/services/portal";
+import { getBearerSession } from "@/backend/auth/auth";
+import { getTenantPortal } from "@/backend/services/rentals/portal";
 
 /**
  * Todo lo que ve el inquilino en la app: contrato, saldo, cuotas, pagos y

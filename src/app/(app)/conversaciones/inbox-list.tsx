@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { MessagesSquare } from "lucide-react";
-import { db } from "@/lib/db";
-import { getInbox } from "@/lib/services/inbox";
-import { formatChatStamp, formatWait } from "@/lib/dates";
-import { INBOX_FILTERS, canSuperviseChats, type InboxFilter } from "@/lib/domain/automation-enums";
-import { Badge, EmptyState, cn } from "@/components/ui";
+import { db } from "@/backend/database/db";
+import { getInbox } from "@/backend/services/messaging/inbox";
+import { formatChatStamp, formatWait } from "@/shared/utils/dates";
+import { INBOX_FILTERS, canSuperviseChats, type InboxFilter } from "@/shared/domain/automation-enums";
+import { Badge, EmptyState, cn } from "@/frontend/components/ui";
 import { FilterBar } from "./filter-bar";
 import { buildHref } from "./query";
 

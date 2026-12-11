@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { requirePageRole } from "@/lib/auth";
-import { STAFF_ROLES } from "@/lib/domain/enums";
-import { db } from "@/lib/db";
-import { formatMoney, toCents } from "@/lib/money";
-import { formatDate, formatDateLong, today } from "@/lib/dates";
-import { CURRENT_OWNERSHIP } from "@/lib/services/ownership";
-import { LISTING_OPERATION_LABELS, type ListingOperation } from "@/lib/domain/enums";
-import { DocumentBlock, DocumentFooter, DocumentHeader, PrintBar } from "@/components/print";
+import { requirePageRole } from "@/backend/auth/auth";
+import { STAFF_ROLES } from "@/shared/domain/enums";
+import { db } from "@/backend/database/db";
+import { formatMoney, toCents } from "@/shared/utils/money";
+import { formatDate, formatDateLong, today } from "@/shared/utils/dates";
+import { CURRENT_OWNERSHIP } from "@/backend/services/properties/ownership";
+import { LISTING_OPERATION_LABELS, type ListingOperation } from "@/shared/domain/enums";
+import { DocumentBlock, DocumentFooter, DocumentHeader, PrintBar } from "@/frontend/components/print/print";
 
 export const metadata: Metadata = { title: "Autorizacion" };
 

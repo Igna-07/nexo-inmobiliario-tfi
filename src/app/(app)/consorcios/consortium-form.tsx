@@ -4,8 +4,8 @@ import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
 import { Save } from "lucide-react";
-import { Alert, Button, Card, CardBody, CardHeader, Field, Input } from "@/components/ui";
-import { createConsortiumAction, updateConsortiumAction, type ActionState } from "./actions";
+import { Alert, Button, Card, CardBody, CardHeader, Field, Input } from "@/frontend/components/ui";
+import { createConsortiumAction, updateConsortiumAction, type ActionState } from "@/backend/actions/consorcios";
 
 export interface ConsortiumFormValues {
   id?: string;

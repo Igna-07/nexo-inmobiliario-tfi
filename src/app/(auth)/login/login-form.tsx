@@ -2,8 +2,8 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { Alert, Button, Field, Input } from "@/components/ui";
-import { loginAction, type LoginState } from "./actions";
+import { Alert, Button, Field, Input } from "@/frontend/components/ui";
+import { loginAction, type LoginState } from "@/backend/actions/login";
 
 export function LoginForm() {
   const [state, formAction] = useActionState<LoginState, FormData>(

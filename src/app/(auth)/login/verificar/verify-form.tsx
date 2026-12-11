@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
-import { Alert, Button, Field, Input } from "@/components/ui";
-import { verifyTotpAction, type VerifyState } from "./actions";
+import { Alert, Button, Field, Input } from "@/frontend/components/ui";
+import { verifyTotpAction, type VerifyState } from "@/backend/actions/login-verificacion";
 
 export function VerifyForm() {
   const [state, formAction, pending] = useActionState<VerifyState, FormData>(verifyTotpAction, {});

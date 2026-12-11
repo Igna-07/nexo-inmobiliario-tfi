@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Globe, Plus, Search, Megaphone } from "lucide-react";
-import { db } from "@/lib/db";
-import { requireStaff } from "@/lib/auth";
-import { getListingStats, listListings } from "@/lib/services/listings";
-import { formatMoney } from "@/lib/money";
-import { formatDate, today, daysBetween } from "@/lib/dates";
-import { listingDisplay, dueTone } from "@/lib/domain/display";
+import { db } from "@/backend/database/db";
+import { requireStaff } from "@/backend/auth/auth";
+import { getListingStats, listListings } from "@/backend/services/sales/listings";
+import { formatMoney } from "@/shared/utils/money";
+import { formatDate, today, daysBetween } from "@/shared/utils/dates";
+import { listingDisplay, dueTone } from "@/frontend/utils/display";
 import {
   LISTING_OPERATIONS,
   LISTING_OPERATION_LABELS,
   LISTING_STATUSES,
   LISTING_STATUS_LABELS,
   type ListingOperation,
-} from "@/lib/domain/enums";
+} from "@/shared/domain/enums";
 import {
   Badge,
   Card,
@@ -27,7 +27,7 @@ import {
   Th,
   Tr,
   cn,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 
 export const metadata: Metadata = { title: "Publicaciones" };
 

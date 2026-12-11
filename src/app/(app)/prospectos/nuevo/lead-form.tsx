@@ -13,15 +13,15 @@ import {
   Field,
   Input,
   Select,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import {
   LEAD_SOURCES,
   LEAD_SOURCE_LABELS,
   UNIT_KINDS,
   UNIT_KIND_LABELS,
   CURRENCIES,
-} from "@/lib/domain/enums";
-import { createLeadAction, updateLeadAction, type CrmState } from "../actions";
+} from "@/shared/domain/enums";
+import { createLeadAction, updateLeadAction, type CrmState } from "@/backend/actions/prospectos";
 import type { LeadFormValues } from "../form-values";
 
 export function LeadForm({

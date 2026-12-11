@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { importBcraSeries, getSeriesStatus } from "@/lib/services/index-import";
+import { importBcraSeries, getSeriesStatus } from "@/backend/services/rentals/index-import";
 
 /**
  * Descarga las series oficiales del BCRA (ICL y UVA) a la base local.

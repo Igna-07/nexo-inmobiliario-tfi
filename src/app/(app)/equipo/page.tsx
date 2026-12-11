@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Trophy, UserPlus } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { getTeamPerformance, type MemberPerformance } from "@/lib/services/team";
-import { formatMoney } from "@/lib/money";
-import { addPeriods, civilDate, currentPeriod, formatDateLong, periodStart, today, type Period } from "@/lib/dates";
-import { STAFF_ROLES, USER_ROLE_LABELS, type UserRole } from "@/lib/domain/enums";
+import { requireStaff } from "@/backend/auth/auth";
+import { db } from "@/backend/database/db";
+import { getTeamPerformance, type MemberPerformance } from "@/backend/services/organization/team";
+import { formatMoney } from "@/shared/utils/money";
+import { addPeriods, civilDate, currentPeriod, formatDateLong, periodStart, today, type Period } from "@/shared/utils/dates";
+import { STAFF_ROLES, USER_ROLE_LABELS, type UserRole } from "@/shared/domain/enums";
 import {
   Badge,
   Card,
@@ -21,7 +21,7 @@ import {
   Th,
   Tr,
   cn,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import {
   MemberActiveToggle,
   MemberProfileEdit,

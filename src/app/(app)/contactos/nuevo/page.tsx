@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { PageHeader } from "@/components/ui";
+import { requireStaff } from "@/backend/auth/auth";
+import { PageHeader } from "@/frontend/components/ui";
 import { ContactForm, EMPTY_CONTACT } from "../contact-form";
 
 export const metadata: Metadata = { title: "Nuevo contacto" };

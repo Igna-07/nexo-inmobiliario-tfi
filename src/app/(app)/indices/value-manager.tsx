@@ -18,12 +18,12 @@ import {
   Td,
   Th,
   Tr,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import {
   deleteIndexValueAction,
   saveIndexValueAction,
   type ValueFormState,
-} from "./actions";
+} from "@/backend/actions/indices";
 
 export interface ValueRow {
   id: string;

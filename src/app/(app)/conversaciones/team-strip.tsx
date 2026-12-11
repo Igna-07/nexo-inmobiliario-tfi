@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Card, CardHeader } from "@/components/ui";
-import { formatWait } from "@/lib/dates";
-import type { AgentInboxStats } from "@/lib/services/inbox";
+import { Card, CardHeader } from "@/frontend/components/ui";
+import { formatWait } from "@/shared/utils/dates";
+import type { AgentInboxStats } from "@/backend/services/messaging/inbox";
 import { buildHref } from "./query";
 
 /** "4 min" / "1 h 10 min". Duracion, no un instante: `formatWait` es para eso. */

@@ -2,15 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
+import { requireStaff } from "@/backend/auth/auth";
 import {
   getListing,
   listStaffAgents,
   listUnitsForListing,
-} from "@/lib/services/listings";
-import { toCents } from "@/lib/money";
-import { toDateInput } from "@/lib/dates";
-import { PageHeader } from "@/components/ui";
+} from "@/backend/services/sales/listings";
+import { toCents } from "@/shared/utils/money";
+import { toDateInput } from "@/shared/utils/dates";
+import { PageHeader } from "@/frontend/components/ui";
 import { ListingForm } from "../../listing-form";
 
 export const metadata: Metadata = { title: "Editar publicacion" };

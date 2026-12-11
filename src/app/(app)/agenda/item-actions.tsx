@@ -3,8 +3,8 @@
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Check, Pencil, Save, Trash2, Undo2 } from "lucide-react";
-import { Alert, Button, Field, Input, Select, inputClasses } from "@/components/ui";
-import { ACTIVITY_KINDS, ACTIVITY_KIND_LABELS, type ActivityKind } from "@/lib/domain/enums";
+import { Alert, Button, Field, Input, Select, inputClasses } from "@/frontend/components/ui";
+import { ACTIVITY_KINDS, ACTIVITY_KIND_LABELS, type ActivityKind } from "@/shared/domain/enums";
 import {
   deleteActivityAction,
   markActivityDoneAction,
@@ -12,7 +12,7 @@ import {
   undoActivityDoneAction,
   updateActivityAction,
   type AgendaState,
-} from "./actions";
+} from "@/backend/actions/agenda";
 
 /**
  * Lo que se puede hacer con una actividad ya cargada: marcarla hecha (o

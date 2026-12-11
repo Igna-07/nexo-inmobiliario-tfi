@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Pencil } from "lucide-react";
-import { requireStaff } from "@/lib/auth";
-import { balanceOf, getContact } from "@/lib/services/portfolio";
-import { formatMoney, sumBy } from "@/lib/money";
-import { formatDate, formatPeriod } from "@/lib/dates";
+import { requireStaff } from "@/backend/auth/auth";
+import { balanceOf, getContact } from "@/backend/services/properties/portfolio";
+import { formatMoney, sumBy } from "@/shared/utils/money";
+import { formatDate, formatPeriod } from "@/shared/utils/dates";
 import {
   DOC_TYPE_LABELS,
   LEASE_PARTY_ROLE_LABELS,
@@ -15,8 +15,8 @@ import {
   type LeasePartyRole,
   type PaymentMethod,
   type TaxStatus,
-} from "@/lib/domain/enums";
-import { leaseDisplay, settlementDisplay } from "@/lib/domain/display";
+} from "@/shared/domain/enums";
+import { leaseDisplay, settlementDisplay } from "@/frontend/utils/display";
 import {
   Badge,
   Card,
@@ -29,7 +29,7 @@ import {
   Td,
   Th,
   Tr,
-} from "@/components/ui";
+} from "@/frontend/components/ui";
 import { PortalAccessSection } from "./portal-access";
 
 export const metadata: Metadata = { title: "Contacto" };

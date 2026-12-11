@@ -1,15 +1,15 @@
 import "dotenv/config";
 
-import { db } from "@/lib/db";
-import { hashPassword } from "@/lib/password";
-import { initSeries } from "@/lib/services/numbering";
-import { seedDefaultRules } from "@/lib/services/automation-defaults";
-import { addMonths, civilDate, periodOf, periodsBetween, today } from "@/lib/dates";
-import { fromUnits, formatMoney } from "@/lib/money";
-import { issueInvoice, refreshOverdueInvoices } from "@/lib/services/billing";
-import { registerPayment, getOpenItems } from "@/lib/services/collections";
-import { applyLeaseAdjustment } from "@/lib/services/index-engine";
-import { previewSettlement, issueSettlement } from "@/lib/services/settlements";
+import { db } from "@/backend/database/db";
+import { hashPassword } from "@/backend/auth/password";
+import { initSeries } from "@/backend/services/organization/numbering";
+import { seedDefaultRules } from "@/backend/services/messaging/automation-defaults";
+import { addMonths, civilDate, periodOf, periodsBetween, today } from "@/shared/utils/dates";
+import { fromUnits, formatMoney } from "@/shared/utils/money";
+import { issueInvoice, refreshOverdueInvoices } from "@/backend/services/finance/billing";
+import { registerPayment, getOpenItems } from "@/backend/services/finance/collections";
+import { applyLeaseAdjustment } from "@/backend/services/rentals/index-engine";
+import { previewSettlement, issueSettlement } from "@/backend/services/finance/settlements";
 import { seedComercial } from "./seed-comercial";
 import { seedConsorcio } from "./seed-consorcio";
 import { seedCatalogo } from "./seed-catalogo";
@@ -17,8 +17,8 @@ import { seedChats } from "./seed-chats";
 import {
   ensureChartOfAccounts,
   syncWorkOrderEntry,
-} from "@/lib/services/accounting";
-import { buildAdjustmentSchedule, nextAdjustmentDate } from "@/lib/services/index-engine";
+} from "@/backend/services/finance/accounting";
+import { buildAdjustmentSchedule, nextAdjustmentDate } from "@/backend/services/rentals/index-engine";
 
 /**
  * Carga una cartera de demostracion realista.
@@ -430,7 +430,7 @@ async function main() {
     const rentCents = fromUnits(spec.rentUnits);
 
     const number = await db.$transaction(async (tx) => {
-      const { nextNumber } = await import("@/lib/services/numbering");
+      const { nextNumber } = await import("@/backend/services/organization/numbering");
       return nextNumber(tx, org.id, "LEASE");
     });
 
@@ -843,7 +843,7 @@ async function main() {
   for (const m of maintenanceSpecs) {
     const { unit } = units[m.unitIndex]!;
     const number = await db.$transaction(async (tx) => {
-      const { nextNumber } = await import("@/lib/services/numbering");
+      const { nextNumber } = await import("@/backend/services/organization/numbering");
       return nextNumber(tx, org.id, "MAINTENANCE");
     });
 
@@ -865,7 +865,7 @@ async function main() {
 
     if (m.status !== "OPEN" && vendor) {
       const woNumber = await db.$transaction(async (tx) => {
-        const { nextNumber } = await import("@/lib/services/numbering");
+        const { nextNumber } = await import("@/backend/services/organization/numbering");
         return nextNumber(tx, org.id, "WORK_ORDER");
       });
 

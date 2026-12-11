@@ -11,8 +11,8 @@ import {
   CardHeader,
   Field,
   Input,
-} from "@/components/ui";
-import { saveOrgDefaultsAction, type ConfigState } from "./actions";
+} from "@/frontend/components/ui";
+import { saveOrgDefaultsAction, type ConfigState } from "@/backend/actions/configuracion";
 
 export interface OrgFormValues {
   name: string;

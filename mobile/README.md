@@ -11,6 +11,20 @@ Usa el mismo servidor y la misma base que el panel web.
 El token dura 1 dia (igual que el ingreso con PIN en la web) y se guarda con
 `expo-secure-store`. Los limites de intentos son los mismos que en la web.
 
+## Estructura
+
+```
+App.tsx            entrada: decide entre ingreso e inicio
+src/
+  screens/         pantallas (LoginScreen, HomeScreen)
+  components/      piezas reutilizables (Section, Line)
+  services/        llamadas al servidor y token guardado
+  types/           forma de los datos que manda el servidor
+  constants/       textos de los estados
+  theme/           estilos
+  utils/           formato de dinero y fechas
+```
+
 ## Correr
 
 ```
