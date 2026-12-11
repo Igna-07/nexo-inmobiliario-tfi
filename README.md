@@ -29,6 +29,58 @@ Abrir http://localhost:3000. Usuarios de demostración (contraseña `demo1234`):
 
 Sitio público de la inmobiliaria: http://localhost:3000/p/renta-propiedades
 
+### Windows (PowerShell)
+
+Necesitás Git, Node.js 22 (22.12 o posterior dentro de la serie 22) o 24, y PostgreSQL local en ejecución. Si PostgreSQL usa un puerto distinto de `5432`, ajustalo en los ejemplos.
+
+1. Cloná el repositorio y copiá la plantilla de configuración.
+
+   ```powershell
+   git clone https://github.com/Igna-07/nexo-inmobiliario-tfi.git
+   Set-Location nexo-inmobiliario-tfi
+   Copy-Item .env.example .env
+   ```
+
+2. Creá una base vacía llamada `nexo_tfi` en el PostgreSQL local. En pgAdmin, abrí **Databases → Create → Database**. Si tenés `psql` disponible en PowerShell, también podés usar este comando (te pedirá la contraseña de PostgreSQL).
+
+   ```powershell
+   psql -h localhost -p 5432 -U postgres -d postgres -c 'CREATE DATABASE nexo_tfi;'
+   ```
+
+3. Editá `.env` y apuntá `DATABASE_URL` a la base de demo. Reemplazá `TU_CONTRASENA` por la contraseña local de PostgreSQL. Si tiene caracteres especiales, codificalos para URL (por ejemplo, `@` como `%40`).
+
+   ```dotenv
+   DATABASE_URL="postgresql://postgres:TU_CONTRASENA@localhost:5432/nexo_tfi?sslmode=disable"
+   ```
+
+   Generá dos valores distintos con este comando y guardalos en `.env`: el primero en `AUTH_SECRET` y el segundo en `ENCRYPTION_KEY`.
+
+   ```powershell
+   node -e "const crypto = require('node:crypto'); for (let i = 0; i < 2; i++) console.log(crypto.randomBytes(32).toString('base64'))"
+   ```
+
+4. Instalá las dependencias, aplicá las migraciones y cargá los datos.
+
+   **Ejecutá `db:seed` solo sobre una base local de demo.** El comando borra datos existentes en la base indicada por `DATABASE_URL`. Confirmá que la URL efectiva apunta a `nexo_tfi` en tu equipo. Si ya tenés `DATABASE_URL` definida en PowerShell, esa variable tiene prioridad sobre `.env`.
+
+   ```powershell
+   npm.cmd ci
+   npm.cmd run db:generate
+   npx.cmd prisma migrate deploy
+   npm.cmd run indices:import
+   npm.cmd run db:seed
+   npm.cmd run dev
+   ```
+
+   La importación de índices necesita acceso al BCRA. Si un paso falla, resolvelo antes de seguir. Los comandos `npm.cmd` y `npx.cmd` funcionan en PowerShell aunque esté bloqueada la ejecución de los scripts `.ps1` de npm.
+
+### Prueba rápida de la demo
+
+1. Abrí [el estado del servidor](http://localhost:3000/api/health). La respuesta esperada es `{"ok":true}`.
+2. Entrá en [el panel](http://localhost:3000/ingresar) como `admin@renta.ar` con `demo1234` y comprobá que se abre el tablero.
+3. Abrí [el catálogo público](http://localhost:3000/p/renta-propiedades) y comprobá que aparecen publicaciones. Abrí una ficha.
+4. En una ventana privada, entrá en [el portal](http://localhost:3000/ingresar) con `lucia@mail.com` y `demo1234`. Comprobá que se muestran el contrato, el saldo y las cuotas de la inquilina.
+
 ## Credenciales
 
 **Dónde va cada clave (servidor, WhatsApp, Mercado Pago, email): [`docs/CREDENCIALES.md`](docs/CREDENCIALES.md).**
