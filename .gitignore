@@ -42,10 +42,17 @@ yarn-error.log*
 next-env.d.ts
 
 /src/backend/database/generated/prisma
-.claude/scheduled_tasks.lock
 
 # Respaldos locales y la base SQLite vieja
 backups/
 *.db
 *.db-journal
 uploads/
+
+# Archivos de asistentes de IA (solo locales, no van al repo)
+.agents/
+.claude/
+.windsurf/
+skills-lock.json
+CLAUDE.md
+AGENTS.md
