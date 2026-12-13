@@ -6,7 +6,7 @@ import { INVOICE_STATUS, METHOD, REQUEST_STATUS } from "../constants/labels";
 import { fetchResumen } from "../services/api";
 import { s } from "../theme/styles";
 import type { Resumen } from "../types/resumen";
-import { date, money, period } from "../utils/format";
+import { date, firstName, money, period } from "../utils/format";
 
 export function HomeScreen({ token, onSignOut }: { token: string; onSignOut: () => void }) {
   const [data, setData] = useState<Resumen | null>(null);
@@ -57,7 +57,7 @@ export function HomeScreen({ token, onSignOut }: { token: string; onSignOut: () 
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} />}
     >
       <View style={s.row}>
-        <Text style={s.title}>Hola {data.contactName.split(" ")[0]}</Text>
+        <Text style={s.title}>Hola {firstName(data.contactName)}</Text>
         <Pressable onPress={onSignOut}>
           <Text style={s.link}>Salir</Text>
         </Pressable>
